@@ -26,9 +26,23 @@ python3 roles/product-manager/scripts/bootstrap.py --workspace "$WS"
 | `conversation`、`authorized_senders`、`receive_from` | 会话、成员授权范围、接入起始时间和时区 |
 | `permissions`、`secret_refs` | 本项目已确认的操作边界与凭证引用名。实际权限以用户和项目约定为准。不要填密钥、令牌、带签名的地址 |
 
-需要正式稿自动同步时，按[项目接入与回执](prd.md#项目接入与回执)配置工作区私有适配器。环境检查只核对随包脚本是否齐备，真实生成、发布和回传需分别验证。
+需要正式稿自动同步时，按[项目接入与回执](prd.md#项目接入与回执)配置工作区私有适配器。环境检查核对随包脚本及本地上传条件，真实生成、发布和回传需分别验证。
 
 新项目仓库放在 `repos/`，独立版本工作树放 `worktrees/`，临时证据及核对过的报告放 `artifacts/`。已有本地仓库直接引用。只提供远端时，核实项目和访问权限后克隆到新目录。缺地址、访问权限或目标版本信息时按[接入与验收](mobile-setup.md)只问缺项。
+
+## 检查 OSS 上传凭证
+
+`bootstrap.py --check` 的 `oss_credentials` 单列上传条件。也可只运行[凭证检查脚本](../scripts/credential_status.py)。这个入口不会登录、上传或推送消息。不要为了完成检查打开凭证文件。
+
+```sh
+python3 roles/product-manager/scripts/credential_status.py --workspace "$WS"
+```
+
+- 用本机已确认的环境在工作区配置 `private/oss-check.json`，内容如 `{"environment":"dev"}`。只支持 `dev` 和 `test`，不能用它推断生产环境。私有目录归本人所有，权限为 0700，配置为 0600 普通文件。不要在此文件放密钥、账号、命令或路径。
+- 本机项目管理员单独提供 `~/.local/share/mobile-skills/local/report-publish/scripts/check_oss.py`。工具及其安装目录归当前用户所有，不能让其他人写入。工具只接收一个环境名，使用 Python 标准库离线检查本机配置，只向标准输出写一个约定的状态码，退出码为 0。不得登录、联网、修改配置或打印凭证。该工具和私有配置不随仓库分发。
+- `ok` 只表示本地格式和有效期通过。测试环境的 `fallback` 只表示已有备用账号文件。两者均未验证远端上传权限。已配置的凭证过期或失效时不换账号，开发环境不借用测试环境账号。
+- `missing_env`、`wrong_env`、`missing_token`、`expired`、`invalid`、`missing_account`、`permissions`、`denied` 表示具体配置或授权问题。`unconfigured` 表示工作区未接入，`unavailable` 表示检查器不可用或无法判断。按 `message` 和 `setup` 在本机核对。单独检查遇到问题会以非零退出。本地开发就绪状态 `ready` 独立计算。
+- 已绑定的手机服务核实本人、原群及版本后，调用 `check_oss(workspace)` 并仅用 `credential_message(code)` 生成固定提示。不要转发检查器原文、本机绝对路径、账号或凭证。新机器需单独恢复本机工具及已授权配置。
 
 ## 核对移动端工程
 

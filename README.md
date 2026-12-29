@@ -11,6 +11,26 @@
 
 在已接入的钉钉、终端或能访问同一工作区的 ChatGPT 里都可以这样说。PM 先按项目、市场和版本找到工程、分支和已有文档，核实当前线上体验与改动的可行性，只改指定内容并保留其他截图。证据缺失或发现异常时[主动上报](roles/product-manager/references/review.md)。
 
+## 目录导航
+
+```text
+mobile-skills/
+├── roles/
+│   ├── product-manager/           需求、版本、环境检查、正式文档同步
+│   └── product-feature-news/      调研、记录和日报
+├── shared/
+│   ├── final-version-comparison/  画圈文档
+│   ├── red-circle-docs/           红圈标注
+│   ├── oss-upload/                图片上传与回验
+│   └── report-publish/            报告发布
+├── tests/                        离线测试
+├── .github/workflows/            GitHub CI
+├── install.command               Mac 双击安装
+└── install.py                    安装与去重
+```
+
+每个技能从 `SKILL.md` 进入。PM 的 `scripts/bootstrap.py` 检查工作区，`scripts/credential_status.py` 可单独[检查 OSS 凭证](roles/product-manager/references/environment.md#检查-oss-上传凭证)。例如在已绑定的本机或产品群说「PM，检查清单国内版 2.1.8 的 OSS 上传凭证有没有过期」。缺配置时按中文提示在本机补齐，不要把凭证发进聊天。
+
 ## 一次安装
 
 若有仓库的 SSH 访问权限，新电脑可用以下命令获取并安装。已有本地仓库时直接在该目录安装。

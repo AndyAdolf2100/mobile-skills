@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from credential_status import check_oss
+
 MIN_PYTHON = (3, 9)
 ROOT = Path(__file__).resolve().parents[3]
 REQUIRED = (
@@ -22,6 +24,7 @@ REQUIRED = (
     "roles/product-manager/references/product-work.md",
     "roles/product-manager/scripts/prd.py",
     "roles/product-manager/scripts/sync_prd.py",
+    "roles/product-manager/scripts/credential_status.py",
     "roles/product-manager/references/prd.md",
     "roles/product-manager/scripts/route.py",
     "roles/product-manager/references/routing.md",
@@ -199,6 +202,7 @@ def bootstrap(workspace, check=False):
         "missing": missing,
         "clarify": clarify,
         "native_issues": issues,
+        "oss_credentials": check_oss(workspace),
         "connections": "未验证。仅检查本地环境，缺少的接入信息需澄清。",
     }
 

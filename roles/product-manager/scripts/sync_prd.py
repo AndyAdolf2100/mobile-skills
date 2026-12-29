@@ -12,6 +12,8 @@ import tempfile
 from contextlib import ExitStack
 from pathlib import Path
 
+from credential_status import ISSUES, check_oss, credential_message
+
 DONE = {"verified", "local", "unchanged"}
 RETRYABLE = {"未配置同步适配器", "请核对适配器权限", "适配器未启动", "适配器确认未产生外部操作"}
 UNKNOWN = "同步结果未明，请先核对实际产物和发布记录，禁止重复执行"
@@ -86,6 +88,13 @@ def _latest(marker, request):
     return _receipt(marker.with_name(revision + ".json"), request)["result"]
 
 
+def _with_warning(result, code):
+    # Reconstruct messages from known codes even for previously persisted receipts.
+    if isinstance(code, str) and code in ISSUES:
+        return {**result, "credential_code": code, "credential_message": credential_message(code)}
+    return result
+
+
 def _invoke(adapter, request):
     revision = request["expected"]
     try:
@@ -118,7 +127,18 @@ def _invoke(adapter, request):
     except (FileNotFoundError, PermissionError):
         return _pending(revision, "适配器未启动")
     if proc.returncode == 75:
-        return _pending(revision, "适配器确认未产生外部操作")
+        pending = _pending(revision, "适配器确认未产生外部操作")
+        if not proc.stdout.strip():
+            return pending
+        try:
+            pairs = json.loads(proc.stdout, object_pairs_hook=tuple)
+        except (ValueError, RecursionError):
+            return _pending(revision, UNKNOWN)
+        if isinstance(pairs, tuple) and len(pairs) == 1:
+            key, code = pairs[0]
+            if key == "credential_code" and isinstance(code, str) and code in ISSUES:
+                return _with_warning(pending, code)
+        return _pending(revision, UNKNOWN)
     if not proc.returncode:
         result = json.loads(proc.stdout)
         if (
@@ -167,10 +187,15 @@ def _sync(location, previous, expected, retry, inspect):
                 return _pending(expected, "修订与既有同步记录冲突，请核对")
             result = receipt["result"]
             if result["status"] in DONE:
-                return {"status": result["status"], "revision": expected}
+                return _with_warning(
+                    {"status": result["status"], "revision": expected},
+                    result.get("credential_code"),
+                )
             if not retry or result.get("reason") not in RETRYABLE:
-                return _pending(
-                    expected, result["reason"] if result.get("reason") in RETRYABLE else UNKNOWN
+                reason = result.get("reason")
+                return _with_warning(
+                    _pending(expected, reason if reason in RETRYABLE else UNKNOWN),
+                    result.get("credential_code"),
                 )
         elif inspect or retry:
             return _pending(expected, "当前修订没有同步记录")
@@ -191,10 +216,17 @@ def _sync(location, previous, expected, retry, inspect):
             raise ValueError
         if request["previous"] == expected:
             return {"status": "unchanged", "revision": expected}
+        # Existing images and text-only revisions can still be published. The
+        # adapter decides whether this revision needs an actual file upload.
+        warning = check_oss(location["workspace"])["code"]
+        if not _current(location, expected):
+            return _pending(expected, "检查期间正式稿已变化，请核对当前修订")
         # Fail closed across interruption or an invalid adapter receipt.
         _save(path, {"request": request, "result": _pending(expected, UNKNOWN)})
         _save(marker, expected)
         result = _invoke(adapter, request)
+        if warning != "unconfigured" and "credential_code" not in result:
+            result = _with_warning(result, warning)
         if not _current(location, expected):
             return _pending(expected, "执行期间正式稿已变化，请核对同步结果")
         _save(path, {"request": request, "result": result})

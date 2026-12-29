@@ -226,3 +226,40 @@ class SyncPRD(unittest.TestCase):
         self.assertTrue(self.run_sync()["retryable"])
         self.assertFalse(self.requests.exists())
         self.assertEqual(self.run_sync(retry=True)["status"], "verified")
+
+    def test_upload_warning_is_separate_from_verified_text_publication(self):
+        with patch.object(sync, "check_oss", return_value={"code": "expired"}) as check:
+            result = self.run_sync()
+            self.assertEqual(result["status"], "verified")
+            self.assertEqual(result["credential_code"], "expired")
+            self.assertIn("已过期", result["credential_message"])
+            self.assertEqual(self.run_sync(), result)
+            check.assert_called_once()
+        self.assertEqual(len(self.requests.read_text().splitlines()), 1)
+
+    def test_credential_error_is_safe_to_query_but_retry_is_explicit(self):
+        self.write_adapter("""#!/bin/sh
+echo '{"credential_code":"missing_token"}'
+exit 75
+""")
+        result = self.run_sync()
+        self.assertTrue(result["retryable"])
+        self.assertEqual(result["status"], "pending")
+        self.assertIn("缺少", result["credential_message"])
+        self.write_adapter(ADAPTER)
+        self.assertEqual(self.cli(), result)
+        self.assertFalse(self.requests.exists())
+        self.assertEqual(self.run_sync(retry=True)["status"], "verified")
+
+    def test_untrusted_credential_detail_cannot_approve_retry_or_disclose(self):
+        self.write_adapter("""#!/bin/sh
+echo '{"credential_code":"expired","message":"demo-private"}'
+exit 75
+""")
+        result = self.run_sync()
+        self.assertFalse(result["retryable"])
+        self.assertNotIn("credential_code", result)
+        self.assertNotIn("demo-private", json.dumps(result))
+        self.assertNotIn(
+            "demo-private", (self.private / "prd-sync" / (self.current + ".json")).read_text()
+        )

@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import runpy
 import stat
 import subprocess
 import tempfile
@@ -14,6 +15,18 @@ from pathlib import Path
 from urllib.parse import unquote
 
 CHUNK = 128 * 1024
+UNKNOWN = "本次上传结果未明，请先核对远程对象，勿重复上传。"
+CREDENTIAL_ISSUES = {
+    "missing_env": "缺少上传环境配置",
+    "wrong_env": "上传环境与目标不符",
+    "missing_token": "缺少上传令牌",
+    "expired": "上传凭证已过期",
+    "invalid": "上传凭证无效",
+    "missing_account": "缺少上传账号",
+    "permissions": "凭证文件权限不符合要求",
+    "unavailable": "暂时无法读取上传凭证",
+    "denied": "当前账号没有上传权限",
+}
 
 
 def _digest(stream, limit=None):
@@ -84,11 +97,30 @@ def _check_private(path, mode):
         raise ValueError(f"需使用本人所有的普通文件，权限设为 {mode:04o}")
 
 
+def _credential_message(code):
+    if not isinstance(code, str) or code not in CREDENTIAL_ISSUES:
+        return UNKNOWN
+    # A standalone copy never loads code from the caller's working directory.
+    shared = Path(__file__).resolve().parent.parent.parent
+    helper = shared.parent / "roles/product-manager/scripts/credential_status.py"
+    if shared.name == "shared" and helper.is_file() and helper.resolve() == helper:
+        message = runpy.run_path(str(helper))["credential_message"](code)
+        if message:
+            return message
+    return (
+        f"{CREDENTIAL_ISSUES[code]}。请在本机上传适配器的私有配置中核对。"
+        "当前新增图片未上传，已有链接仍可回读复用。"
+    )
+
+
 def _upload(adapter, request):
     if not adapter or not Path(adapter).is_absolute():
         raise ValueError("有新增内容，请指定已审核的私有上传适配器绝对路径")
     adapter = Path(adapter)
-    _check_private(adapter, 0o700)
+    try:
+        _check_private(adapter, 0o700)
+    except OSError:
+        raise ValueError("无法读取本机私有上传适配器，请核对安装位置和权限。") from None
     try:
         result = subprocess.run(
             [str(adapter)],
@@ -96,12 +128,22 @@ def _upload(adapter, request):
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             timeout=120,
-            check=True,
+            check=False,
             env={k: os.environ[k] for k in ("HOME", "PATH", "LANG", "TMPDIR") if k in os.environ},
         )
-        return json.loads(result.stdout)["url"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        raise ValueError("上传适配器失败，请在本机核实上传结果和凭证后再继续") from None
+        message = UNKNOWN
+        if result.returncode in (0, 75):
+            # Preserve duplicate keys and distinguish a JSON object from an array.
+            pairs = json.loads(result.stdout, object_pairs_hook=tuple)
+            if isinstance(pairs, tuple) and len(pairs) == 1:
+                key, value = pairs[0]
+                if result.returncode == 0 and key == "url" and isinstance(value, str):
+                    return value
+                if result.returncode == 75 and key == "credential_code":
+                    message = _credential_message(value)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, RuntimeError):
+        message = UNKNOWN
+    raise ValueError(message)
 
 
 def _read(cache):

@@ -40,4 +40,8 @@ python3 scripts/oss_upload.py ./reviewed assets/before.png assets/after.png \
 
 成功时以状态码 0 退出，标准输出仅含一条 JSON，如 `{"url":"https://assets.example.org/objects/example.png"}`。路径中的中文或空格用百分号编码。只接受精确域名上的长期公开 HTTPS 链接，拒绝带参数、片段、端口或用户信息的地址。失败返回非零状态，禁止自动切换账号或环境。
 
+仅在本次文件尚未上传且确认没有产生外部操作时，适配器可用退出码 `75`，标准输出只写 `{"credential_code":"missing_token"}` 这样的单字段 JSON。可用值为 `missing_env`、`wrong_env`、`missing_token`、`expired`、`invalid`、`missing_account`、`permissions`、`unavailable` 和 `denied`。不要附带路径、账号、凭证或原始报错。
+
+按提示在本机私有配置中核对缺项。新增图片暂停上传，已核验的链接可单独回读复用，无需上传凭证。若结果不明，包括超时、其他失败状态或错误格式，先核对远程对象，禁止自动重发。不要在聊天中索要凭证。
+
 Python 调用使用 `scripts/oss_upload.py` 中的 `sync(root, paths, *, target, host, cache, adapter=None, upload=False, verify_only=False)`。成功返回的字典和命令行 JSON 相同，`sha256` 与 `urls` 按相对路径索引，`uploaded`、`reused`、`pending` 按去重后的内容计数。异常时停止后续发布。

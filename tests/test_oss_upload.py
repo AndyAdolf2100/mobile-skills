@@ -185,6 +185,9 @@ print(json.dumps({'url': 'https://' + item['host'] + '/' + item['sha256']}))
         self.adapter.chmod(0o755)
         with self.assertRaises(ValueError):
             self.sync("a.txt")
+        with self.assertRaises(ValueError) as error:
+            self.sync("a.txt", adapter=self.adapter.with_name("EXAMPLE"))
+        self.assertNotIn("EXAMPLE", str(error.exception))
         self.assertFalse(self.calls.exists())
         self.https.assert_not_called()
 
@@ -195,6 +198,88 @@ print(json.dumps({'url': 'https://' + item['host'] + '/' + item['sha256']}))
         self.assertNotIn("EXAMPLE", str(error.exception))
         self.https.assert_not_called()
         self.assertFalse(self.cache.exists())
+
+    def test_confirmed_credential_issue_gives_only_local_guidance(self):
+        for code in (
+            "missing_env",
+            "wrong_env",
+            "missing_token",
+            "expired",
+            "invalid",
+            "missing_account",
+            "permissions",
+            "unavailable",
+            "denied",
+        ):
+            with self.subTest(code=code):
+                output = json.dumps({"credential_code": code}).encode()
+                proc = subprocess.CompletedProcess([], 75, output, b"/private/EXAMPLE")
+                with patch.object(oss_upload.subprocess, "run", return_value=proc) as run:
+                    with self.assertRaises(ValueError) as error:
+                        self.sync("a.txt", "b.txt")
+                    run.assert_called_once()
+                text = str(error.exception)
+                for word in ("本机", "图片", "复用"):
+                    self.assertIn(word, text)
+                for word in (code, "/private", "EXAMPLE", str(self.adapter)):
+                    self.assertNotIn(word, text)
+                if code == "missing_token":
+                    self.assertIn("oss-upload-token", text)
+        self.https.assert_not_called()
+        self.assertFalse(self.cache.exists())
+
+    def test_unknown_results_never_become_credential_advice_or_retry(self):
+        code = b'{"credential_code":"expired"}'
+        for status, output in (
+            (0, code),
+            (1, code),
+            (75, b'{"credential_code":"ok"}'),
+            (75, b'{"credential_code":"EXAMPLE"}'),
+            (75, b'{"credential_code":"expired","secret":"/private/EXAMPLE"}'),
+            (75, b'{"credential_code":"EXAMPLE","credential_code":"expired"}'),
+            (75, b'{"credential_code":["expired"]}'),
+            (75, b'[["credential_code","expired"]]'),
+            (75, code + b"\nEXAMPLE"),
+            (75, b"\xff"),
+            (0, b'{"url":"https://assets.example.org/test","credential_code":"denied"}'),
+        ):
+            with self.subTest(status=status, output=output):
+                proc = subprocess.CompletedProcess([], status, output)
+                with patch.object(oss_upload.subprocess, "run", return_value=proc) as run:
+                    with self.assertRaises(ValueError) as error:
+                        self.sync("a.txt", "b.txt")
+                    run.assert_called_once()
+                self.assertEqual(str(error.exception), oss_upload.UNKNOWN)
+        timeout = subprocess.TimeoutExpired("EXAMPLE", 120, output=code)
+        with patch.object(oss_upload.subprocess, "run", side_effect=timeout) as run:
+            with self.assertRaises(ValueError) as error:
+                self.sync("a.txt")
+            run.assert_called_once()
+            self.assertEqual(str(error.exception), oss_upload.UNKNOWN)
+        self.https.assert_not_called()
+        self.assertFalse(self.cache.exists())
+
+    def test_standalone_credential_issue_keeps_verified_images_reusable(self):
+        self.twice(b"one")
+        self.sync("a.txt")
+        saved = self.cache.read_bytes()
+        self.adapter.write_text(
+            '#!/bin/sh\necho \'{"credential_code":"missing_token"}\'\n'
+            "echo /private/EXAMPLE >&2\nexit 75\n"
+        )
+        self.twice(b"one")
+        standalone = self.root / "oss-upload/scripts/oss_upload.py"
+        standalone_module = patch.object(oss_upload, "__file__", str(standalone))
+        with standalone_module, self.assertRaisesRegex(ValueError, "令牌.*本机.*新增图片") as error:
+            self.sync("b.txt", "a.txt")
+        self.assertNotIn("EXAMPLE", str(error.exception))
+        self.assertEqual(self.cache.read_bytes(), saved)
+        self.twice(b"one")
+        with patch.object(oss_upload, "_upload") as upload:
+            result = self.sync("a.txt", adapter=None)
+            upload.assert_not_called()
+        self.assertTrue(result["verified"])
+        self.assertEqual((result["reused"], result["uploaded"]), (1, 0))
 
     def test_cached_url_cannot_be_reused_for_different_content_or_host(self):
         self.twice(b"one")

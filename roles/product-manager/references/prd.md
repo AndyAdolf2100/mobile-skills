@@ -66,6 +66,8 @@ python3 roles/product-manager/scripts/sync_prd.py --project lists-cn --version 2
 
 ### 项目接入与回执
 
+已配置[本机 OSS 检查](environment.md#检查-oss-上传凭证)时，正式同步前先检查凭证。回执里的 `credential_code` 和 `credential_message` 只说明本次检查发现的上传问题。文字修订或复用图片仍可成功。查历史回执看到的是当时的状态，当前状态用单独检查入口核对。若本次必须上传新图且适配器已确认未产生任何外部操作，可退出 75 并仅返回 `{"credential_code":"missing_token"}` 这样的单字段对象。结果不明时禁止用此返回方式。
+
 在登记工作区的 `private/sync-prd` 放置已审核的可执行适配器。目录与适配器均归当前用户、权限 0700，不用链接。适配器从工作区根目录运行，标准输入为仅含 `project_id`、`version`、`previous`、`expected` 的 JSON。按绑定和授权调用原项目的[生成与发布流程](version-delivery.md)，先复核源稿摘要，复用未改图，只补传已审核的新图或变更图。不得把群聊、私有资料和凭证放进公开稿、命令参数或回执。
 
 成功退出时，标准输出只返回 `{"status":"verified","revision":"本次 expected 的完整值"}` 这样的 JSON。仅在原地址和本次产物核验一致后返回 `verified`。只生成本地产物返回 `local`，无净变化返回 `unchanged`。这些结果不会自动重跑。报告发布、应用部署、消息回传分别按授权处理。
