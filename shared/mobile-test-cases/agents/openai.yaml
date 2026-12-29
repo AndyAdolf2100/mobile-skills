@@ -1,0 +1,4 @@
+interface:
+  display_name: "移动测试用例"
+  short_description: "对照需求、设计和原生代码生成分端的功能用例与界面检查清单"
+  default_prompt: "使用 $mobile-test-cases 核对本版 iOS 和 Android 的功能与 UI，分别说明证据和待测范围。"

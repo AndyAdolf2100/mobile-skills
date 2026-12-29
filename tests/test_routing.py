@@ -11,8 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install.py"
 ROUTE = ROOT / "roles/product-manager/scripts/route.py"
-ROLES = {"product-manager", "product-feature-news", "data-analyst", "agent-engineer", "feedbacker"}
-SKILLS = ROLES | {
+ROLES = {
+    "product-manager", "product-feature-news", "data-analyst",
+    "agent-engineer", "feedbacker", "test-engineer",
+}
+TEST_TOOLS = {"mobile-test-cases", "mobile-test-acceptance"}
+SKILLS = ROLES | TEST_TOOLS | {
     "final-version-comparison",
     "red-circle-docs",
     "oss-upload",
@@ -78,6 +82,8 @@ class Installation(Sandbox):
         self.assertIn("$data-analyst", previous.decode())
         self.assertIn("$agent-engineer", previous.decode())
         self.assertIn("$feedbacker", previous.decode())
+        for name in {"test-engineer", *TEST_TOOLS}:
+            self.assertIn(f"${name}", previous.decode())
         self.assertIn("$final-version-comparison", previous.decode())
         self.assertIn("正式版本 PRD", previous.decode())
         self.env["CODEX_HOME"] = str(self.home / ".codex")
@@ -146,6 +152,7 @@ class Installation(Sandbox):
         self.assertEqual(rules.count("<!-- mobile-skills:data-analyst -->"), 1)
         self.assertEqual(rules.count("$agent-engineer"), 1)
         self.assertEqual(rules.count("$feedbacker"), 1)
+        self.assertEqual(rules.count("<!-- mobile-skills:test-engineer -->"), 1)
         self.assertIn("scripts/route.py", rules)
         links = {item: item.lstat().st_ino for item in self.skills.iterdir()}
         self.cli(INSTALL)
@@ -163,6 +170,9 @@ class Installation(Sandbox):
             self.home / ".agents/skills/local-statistics": "data-analyst",
             self.home / ".codex/skills/local-engineer": "agent-engineer",
             self.home / ".agents/skills/local-feedback": "feedbacker",
+            self.home / ".codex/skills/local-tester": "test-engineer",
+            self.home / ".agents/skills/local-cases": "mobile-test-cases",
+            self.skills / "local-acceptance": "mobile-test-acceptance",
         }
         for folder, name in sources.items():
             folder.mkdir(parents=True)
@@ -192,14 +202,15 @@ class Installation(Sandbox):
         self.assertEqual(updated.count("<!-- mobile-skills:data-analyst -->"), 1)
         self.assertEqual(updated.count("$agent-engineer"), 1)
         self.assertEqual(updated.count("$feedbacker"), 1)
+        self.assertEqual(updated.count("$test-engineer"), 1)
         self.assertEqual(updated.count("pm-skill:version-routing"), 1)
         self.assertIn("原群", updated)
         self.cli(INSTALL)
         self.assertEqual(self.rules.read_text(), updated)
 
-    def check_single_role_upgrade(self, role, original):
+    def check_single_role_upgrade(self, role, original, missing_tools=()):
         self.skills.mkdir(parents=True)
-        for name in SKILLS - {role}:
+        for name in SKILLS - {role, *missing_tools}:
             target = ROOT / ("roles" if name in ROLES else "shared") / name
             (self.skills / name).symlink_to(target, target_is_directory=True)
         self.rules.write_text(original)
@@ -209,6 +220,8 @@ class Installation(Sandbox):
         self.assertEqual({p.name for p in self.skills.iterdir()}, SKILLS)
         self.assertTrue((self.skills / role).is_symlink())
         self.assertEqual((self.skills / role).resolve(), ROOT / "roles" / role)
+        for tool in missing_tools:
+            self.assertEqual((self.skills / tool).resolve(), ROOT / "shared" / tool)
         self.assertEqual({item: item.lstat().st_ino for item in links}, links)
         updated = self.rules.read_text()
         self.assertTrue(updated.startswith(original))
@@ -226,7 +239,8 @@ class Installation(Sandbox):
             "个人指令\n<!-- pm-skill:version-routing -->\n- 使用 $product-manager。\n"
             "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
             "<!-- mobile-skills:agent-engineer -->\n- 使用 $agent-engineer。\n"
-            "<!-- mobile-skills:feedbacker -->\n- 使用 $feedbacker。"
+            "<!-- mobile-skills:feedbacker -->\n- 使用 $feedbacker。\n"
+            "<!-- mobile-skills:test-engineer -->\n- 使用 $test-engineer。"
         )
         added = self.check_single_role_upgrade("data-analyst", original)
         self.assertTrue(added.startswith("\n\n<!--"))
@@ -244,6 +258,7 @@ class Installation(Sandbox):
             "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
             "<!-- mobile-skills:data-analyst -->\n- 使用 $data-analyst。\n"
             "<!-- mobile-skills:feedbacker -->\n- 使用 $feedbacker。\n"
+            "<!-- mobile-skills:test-engineer -->\n- 使用 $test-engineer。\n"
         )
         added = self.check_single_role_upgrade("agent-engineer", original)
         self.assertTrue(added.startswith("\n<!--"))
@@ -254,9 +269,31 @@ class Installation(Sandbox):
             "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
             "<!-- mobile-skills:data-analyst -->\n- 使用 $data-analyst。\n"
             "<!-- mobile-skills:agent-engineer -->\n- 使用 $agent-engineer。\n"
+            "<!-- mobile-skills:test-engineer -->\n- 使用 $test-engineer。\n"
         )
         added = self.check_single_role_upgrade("feedbacker", original)
         self.assertIn("$data-analyst", added)
+
+    def test_upgrade_from_feedbacker_adds_test_engineer_and_both_tools_once(self):
+        original = (
+            "保留原项目验收约定\n<!-- pm-skill:version-routing -->\n- 使用 $product-manager。\n"
+            "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
+            "<!-- mobile-skills:data-analyst -->\n- 使用 $data-analyst。\n"
+            "<!-- mobile-skills:agent-engineer -->\n- 使用 $agent-engineer。\n"
+            "<!-- mobile-skills:feedbacker -->\n- 使用 $feedbacker。\n"
+        )
+        added = self.check_single_role_upgrade("test-engineer", original, TEST_TOOLS)
+        for tool in TEST_TOOLS:
+            self.assertEqual(added.count(f"${tool}"), 1)
+
+    def test_missing_acceptance_tool_is_restored_without_rewriting_tester_rules(self):
+        self.cli(INSTALL)
+        rules = self.rules.read_bytes()
+        acceptance = self.skills / "mobile-test-acceptance"
+        acceptance.unlink()
+        self.cli(INSTALL)
+        self.assertEqual(acceptance.resolve(), ROOT / "shared/mobile-test-acceptance")
+        self.assertEqual(self.rules.read_bytes(), rules)
 
     def test_late_path_conflict_blocks_partial_install(self):
         self.skills.mkdir(parents=True)

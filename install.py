@@ -1,4 +1,4 @@
-"""安装 PM、调研助手、数据分析师、Agent 工程师、用户反馈核查员 feedbacker 和四项共用技能，保留同名项目技能与已有个人指令。"""
+"""安装 PM、调研助手、数据分析师、Agent 工程师、用户反馈核查员、测试工程师和六项共用技能，保留同名项目技能与已有个人指令。"""
 
 import argparse
 import os
@@ -14,6 +14,9 @@ SKILLS = {
     "data-analyst": ROOT / "roles/data-analyst",
     "agent-engineer": ROOT / "roles/agent-engineer",
     "feedbacker": ROOT / "roles/feedbacker",
+    "test-engineer": ROOT / "roles/test-engineer",
+    "mobile-test-cases": ROOT / "shared/mobile-test-cases",
+    "mobile-test-acceptance": ROOT / "shared/mobile-test-acceptance",
     "final-version-comparison": ROOT / "shared/final-version-comparison",
     "red-circle-docs": ROOT / "shared/red-circle-docs",
     "oss-upload": ROOT / "shared/oss-upload",
@@ -24,6 +27,8 @@ RESEARCH_MARKER = "<!-- pm-skill:feature-news -->"
 ANALYST_MARKER = "<!-- mobile-skills:data-analyst -->"
 ENGINEER_MARKER = "<!-- mobile-skills:agent-engineer -->"
 FEEDBACKER_MARKER = "<!-- mobile-skills:feedbacker -->"
+TESTER_MARKER = "<!-- mobile-skills:test-engineer -->"
+TESTER_RULE = """直接称呼「测试工程师」或 tester（大小写不限），或要求为移动端版本编写测试用例、验收功能与 UI、复测问题时，使用 `$test-engineer`。只打招呼时简短回应。先核对已登记的项目、市场和版本。优先支持国内，海外必须单独登记，不能混用。用 `$mobile-test-cases` 按 iOS 和 Android 各自的确切提交及正式 PRD 编写用例，用 `$mobile-test-acceptance` 分端验收。界面样式按当前版本 UI 稿，功能与业务规则以已确认的需求文档为准。区分源码检查、模拟和设备实测，不把未测项标为通过。测试用模拟数据，不写业务环境。问题报告经授权后用项目 CI 发布并核实链接，不自动发群或部署应用。"""
 FEEDBACKER_RULE = """直接称呼 feedbacker（大小写不限），或按反馈编号、反馈 ID 或账号查询 App 用户反馈、核查个案、按日归档或整理反馈周报时，使用 `$feedbacker`。只打招呼时简短回应，普通提及「反馈」不触发查询。需要核对业务指标、指定账号的 Agent 会话或影响范围时，与 `$data-analyst` 协作。双方先核对项目、市场和环境，只读已授权的同一环境。复杂个案和问题排查默认生成 HTML 核查报告。有发布授权时，经脱敏审核后按原项目 CI 发布，核验线上结果并交付链接。只打招呼、咨询、仅查记录、明确只在本地处理或没有发布授权时均不发布。原始证据留在本机，不代回用户。"""
 ENGINEER_RULE = """直接称呼「资深 Agent 工程师」「Agent 工程师」「Agent 开发工程师」，或要求排查、实现、维护国内爱搭衣橱或海外 Stylift 穿搭 Agent 的代码与行为时，使用 `$agent-engineer`。只打招呼就简短回应。使用角色的 `scripts/route.py` 分别核对市场、源码工作树、分支与对应后端。海外共享开发分支与海外正式主线分开。国内与海外正式仓的 main 均经 ACR 自动部署到 Kubernetes，推送前核对上线授权。国内 dev 和 test 同机分配置、分库。产品规划和正式需求交给 PM，单查指标或历史会话交给数据分析师。普通提及 Agent 不触发。遵守当前项目授权、数据隔离和发布要求。"""
 ANALYST_RULE = """直接称呼“数据分析师”或小名 data（大小写不限）、说“问 data”“让 data 查”，或明确要求业务统计、漏斗、留存、付费分析或 Agent 历史用户输入查询时，使用 `$data-analyst`。仅打招呼时简短回应，不查询数据。英文句子、变量、代码或字段名中的普通 data 不触发。明确点名 PM 或涉及正式产品决策时，由 `$product-manager` 牵头，数据分析师提供依据。用户明确指定单独使用某项技能时，遵循其指定。分析前通过数据分析师的 `scripts/route.py` 在本机定位已登记的统计工程，核对项目和渠道授权。国内正式（prod）、test、dev 只读指定环境，不跨环境回退。查指定 Agent 会话用 /ops，按时段统计用户输入用统计项目的授权入口。结果脱敏，不触发发布或部署。"""
@@ -81,6 +86,7 @@ def add_rules(path, previous):
         (ANALYST_MARKER, ANALYST_RULE),
         (ENGINEER_MARKER, ENGINEER_RULE),
         (FEEDBACKER_MARKER, FEEDBACKER_RULE),
+        (TESTER_MARKER, TESTER_RULE),
     )
     missing = [(marker, rule) for marker, rule in role_rules if marker not in previous]
     if MARKER in previous and not missing:

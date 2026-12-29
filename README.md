@@ -1,13 +1,14 @@
-# Mobile Skills · 产品、数据、Agent 工程与用户反馈
+# Mobile Skills · 产品、数据、Agent 工程、用户反馈与移动端测试
 
-当前提供五个角色和四项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
+当前提供六个角色和六项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
 
 - `roles/product-manager/` 是产品经理入口。
 - `roles/product-feature-news/` 是 PM 的调研助手，负责调研、记录和按既有授权回传钉钉。
 - `roles/data-analyst/` 是数据分析师入口，小名 data。按[本机登记](roles/data-analyst/references/routing.md)定位统计工程，核对环境后只读查询。
 - `roles/agent-engineer/` 是资深 Agent 工程师入口。按[工程登记](roles/agent-engineer/references/routing.md)区分各市场的开发分支、独立主线与后端，负责故障定位、代码维护和回归。
 - `roles/feedbacker/` 是用户反馈核查员入口。按[本机登记](roles/feedbacker/references/routing.md)定位原反馈工程，按需与 data 核对事实，交付有证据的 HTML 报告。原有 `user-feedback` 工程、技能链接和归档继续保留。
-- `shared/` 存放画圈文档、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
+- `roles/test-engineer/` 是测试工程师入口，称呼 tester。负责按市场和版本分别准备 iOS、Android 功能与 UI 用例，并按证据跟踪问题与复测结果。
+- `shared/` 存放测试用例生成、用例验收、画圈文档、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
 - 既有机器人的收件、鉴权、加密交付和日报仍由项目自己的服务运行。技能包不启动第二个收件服务。
 
 > PM，清单国内版 2.1.8，只改第 3 条。把右上角的「＋」换成「新建」，点击后打开的页面不变。先给我看画圈文档。
@@ -28,6 +29,14 @@ feedbacker 先确认反馈和账号归属，再按需[与 data 核对证据](rol
 
 工程师与 data 的[早晚复盘](roles/agent-engineer/references/prompt-review.md)按北京时间 08:00 和 22:00 划分时段。本机读取已授权的国内正式 Prompt 报表，在 `~/workspace/backend/agent-reviews/index.html` 汇总带图表和脱敏证据的 HTML。定时任务和取数适配器在本机单独配置，安装角色不会产生新的定时任务。
 
+> tester，按清单国内版 2.1.7 的正式需求，分别整理 iOS 和 Android 的功能与界面用例。先列出源码差异和需要实测的地方。
+
+测试工程师用 `roles/test-engineer/scripts/route.py` 核对[项目和版本登记](roles/product-manager/references/routing.md)，分别记录两端的确切提交。[编写用例](shared/mobile-test-cases/SKILL.md)时，用 `shared/mobile-test-cases/scripts/plan.py` 将已审查的场景拆成独立的功能和界面检查项，保留前置条件、操作步骤和预期。功能与业务规则以已确认的 PRD 为准，界面样式优先对照同版本 UI 稿。有冲突时遵照需求，并说明差异。优先支持国内项目，海外项目单独登记和验收。
+
+[验收用例](shared/mobile-test-acceptance/SKILL.md)时，先用 `shared/mobile-test-acceptance/scripts/check.py` 核对执行记录和证据归属，再按实际结果分端判断。区分源码检查、模拟结果与设备实测。缺少证据时标明待测或阻塞，不能用一端的结果替另一端验收。测试使用模拟资料，不写业务环境。有发布授权时，按原项目 CI 发布脱敏的问题报告，核实链接后交付。安装技能不会自动测试、发布、部署 App 或发送群消息。
+
+[分市场和平台查看移动端测试用例](test-cases/README.md)
+
 ## 目录导航
 
 ```text
@@ -37,8 +46,11 @@ mobile-skills/
 │   ├── product-feature-news/      调研、记录和日报
 │   ├── data-analyst/              统计、指标复核与异常分析
 │   ├── agent-engineer/            国内与海外 Agent 维护、排障与回归
-│   └── feedbacker/                用户反馈核查、归档与 HTML 报告
+│   ├── feedbacker/                用户反馈核查、归档与 HTML 报告
+│   └── test-engineer/             分端测试、问题跟踪与复测
 ├── shared/
+│   ├── mobile-test-cases/         分端功能与 UI 用例
+│   ├── mobile-test-acceptance/    用例验收与证据核对
 │   ├── final-version-comparison/  画圈文档
 │   ├── red-circle-docs/           红圈标注
 │   ├── oss-upload/                图片上传与回验
@@ -67,7 +79,7 @@ python3 install.py
 
 默认安装到 `~/.agents/skills`。显式设置其他 `CODEX_HOME` 时安装到该目录下的 `skills`。同时检查上述目录和 `~/.codex/skills`，按技能声明名称跳过已有版本，只为缺少的技能创建软链接。重复运行保留已有技能和个人指令。已有同名的项目专用技能继续按原项目使用。勿删除或移动被链接的目录。若此前安装过其他来源的 PM，核对是否提供 `scripts/route.py`。
 
-默认在个人 `AGENTS.md` 追加一次 PM、调研助手、data、Agent 工程师和 feedbacker 的入口约定。只装技能可用 `python3 install.py --without-rules`。在新的 Codex 会话用 `/skills` 核对。每项都能单独调用。
+默认在个人 `AGENTS.md` 追加一次 PM、调研助手、data、Agent 工程师、feedbacker 和 tester 的入口约定。只装技能可用 `python3 install.py --without-rules`。在新的 Codex 会话用 `/skills` 核对。每项都能单独调用。
 
 | 技能 | 什么时候用 |
 | --- | --- |
@@ -76,6 +88,9 @@ python3 install.py
 | [数据分析师](roles/data-analyst/SKILL.md) · `$data-analyst` | 称呼 data，按指定环境核实业务指标、Agent 会话与时段内的用户输入，交付脱敏结论 |
 | [资深 Agent 工程师](roles/agent-engineer/SKILL.md) · `$agent-engineer` | 维护国内、海外穿搭 Agent，核对分支和接口，复现并修复故障，验证市场隔离 |
 | [用户反馈核查员](roles/feedbacker/SKILL.md) · `$feedbacker` | 按反馈编号、反馈 ID 或账号核对原始记录，调查个案、按日归档或整理反馈周报 |
+| [测试工程师](roles/test-engineer/SKILL.md) · `$test-engineer` | 称呼 tester，核对目标市场、版本和双端测试范围，跟踪问题与复测 |
+| [编写测试用例](shared/mobile-test-cases/SKILL.md) · `$mobile-test-cases` | 按正式需求和两端源码，生成各自的功能与 UI 检查项 |
+| [验收测试用例](shared/mobile-test-acceptance/SKILL.md) · `$mobile-test-acceptance` | 结合各端证据核对结果，记录问题、待测项和复测结论 |
 | [画圈文档](shared/final-version-comparison/SKILL.md) · `$final-version-comparison` | 对比线上现状与改后效果，同源生成网页、Markdown 和离线版 |
 | [红圈标注](shared/red-circle-docs/SKILL.md) · `$red-circle-docs` | 在脱敏副本画圈、标子项编号。实际画图需要 Pillow 10.1 或更高版本 |
 | [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |

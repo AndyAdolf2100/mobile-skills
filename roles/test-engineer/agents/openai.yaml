@@ -1,0 +1,4 @@
+interface:
+  display_name: "测试工程师 · tester"
+  short_description: "分端核验移动版本的功能和界面，追踪缺陷复验与测试报告交付"
+  default_prompt: "使用 $test-engineer 核对本版 iOS 和 Android 的功能与 UI，分别说明证据和待测范围。"

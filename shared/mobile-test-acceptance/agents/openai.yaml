@@ -1,0 +1,4 @@
+interface:
+  display_name: "移动用例验收"
+  short_description: "依据实测证据验收功能和界面，区分待测、阻塞、缺陷和复验"
+  default_prompt: "使用 $mobile-test-acceptance 核对本版 iOS 和 Android 的功能与 UI，分别说明证据和待测范围。"

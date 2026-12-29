@@ -39,14 +39,23 @@ class Workflow(unittest.TestCase):
         self.assertIn("data-analyst", added)
         self.assertIn("agent-engineer", added)
         self.assertIn("feedbacker", added)
+        self.assertIn("test-engineer", added)
+        for tool in ("mobile-test-cases", "mobile-test-acceptance"):
+            self.assertIn(tool, added)
+            self.assertEqual((directory / tool).resolve(), ROOT / "shared" / tool)
         self.assertEqual(install(directory), [])
-        for name in ("product-manager", "data-analyst", "agent-engineer", "feedbacker"):
+        for name in (
+            "product-manager", "data-analyst", "agent-engineer", "feedbacker", "test-engineer",
+        ):
             self.assertEqual((directory / name).resolve(), ROOT / "roles" / name)
         self.assertEqual((original / "SKILL.md").read_text(), "custom")
 
-    def test_occupied_role_path_stops_install_without_writing_other_links(self):
-        for name in ("data-analyst", "agent-engineer", "feedbacker"):
-            with self.subTest(role=name):
+    def test_occupied_skill_path_stops_install_without_writing_other_links(self):
+        for name in (
+            "data-analyst", "agent-engineer", "feedbacker", "test-engineer",
+            "mobile-test-cases", "mobile-test-acceptance",
+        ):
+            with self.subTest(skill=name):
                 directory = self.root / name / "skills"
                 occupied = directory / name
                 occupied.mkdir(parents=True)
