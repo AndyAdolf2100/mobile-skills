@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install.py"
 ROUTE = ROOT / "roles/product-manager/scripts/route.py"
-ROLES = {"product-manager", "product-feature-news", "data-analyst", "agent-engineer"}
+ROLES = {"product-manager", "product-feature-news", "data-analyst", "agent-engineer", "feedbacker"}
 SKILLS = ROLES | {
     "final-version-comparison",
     "red-circle-docs",
@@ -77,6 +77,7 @@ class Installation(Sandbox):
         self.assertEqual(rules.stat().st_mode & 0o777, 0o600)
         self.assertIn("$data-analyst", previous.decode())
         self.assertIn("$agent-engineer", previous.decode())
+        self.assertIn("$feedbacker", previous.decode())
         self.assertIn("$final-version-comparison", previous.decode())
         self.assertIn("正式版本 PRD", previous.decode())
         self.env["CODEX_HOME"] = str(self.home / ".codex")
@@ -98,6 +99,30 @@ class Installation(Sandbox):
         self.assertEqual({p.name for p in personal.iterdir()}, SKILLS - {"product-manager"})
         self.assertEqual(alias.resolve(), existing)
 
+    def test_feedbacker_coexists_with_existing_user_feedback_project_link(self):
+        del self.env["CODEX_HOME"]
+        project = self.home / "feedback project"
+        project.mkdir()
+        skill = project / "SKILL.md"
+        original = "---\nname: user-feedback\n---\nLocal workflow\n"
+        skill.write_text(original)
+        link = self.home / ".codex/skills/user-feedback"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(project, target_is_directory=True)
+        inode = link.lstat().st_ino
+        self.cli(INSTALL)
+        rules = self.home / ".codex/AGENTS.md"
+        first = rules.read_bytes()
+        self.cli(INSTALL)
+        self.assertEqual(rules.read_bytes(), first)
+        self.assertEqual(first.count(b"<!-- mobile-skills:feedbacker -->"), 1)
+        self.assertEqual(link.lstat().st_ino, inode)
+        self.assertEqual(link.resolve(), project)
+        self.assertEqual(skill.read_text(), original)
+        personal = self.home / ".agents/skills"
+        self.assertEqual({p.name for p in personal.iterdir()}, SKILLS)
+        self.assertEqual((personal / "feedbacker").resolve(), ROOT / "roles/feedbacker")
+
     def test_rules_symlink_blocks_install_before_creating_skills(self):
         self.codex.mkdir()
         other = self.home / "unrelated"
@@ -118,8 +143,9 @@ class Installation(Sandbox):
             self.assertTrue((link / "SKILL.md").is_file())
         rules = self.rules.read_text()
         self.assertIn("$product-manager", rules)
-        self.assertEqual(rules.count("$data-analyst"), 1)
+        self.assertEqual(rules.count("<!-- mobile-skills:data-analyst -->"), 1)
         self.assertEqual(rules.count("$agent-engineer"), 1)
+        self.assertEqual(rules.count("$feedbacker"), 1)
         self.assertIn("scripts/route.py", rules)
         links = {item: item.lstat().st_ino for item in self.skills.iterdir()}
         self.cli(INSTALL)
@@ -136,6 +162,7 @@ class Installation(Sandbox):
             legacy: "red-circle-docs",
             self.home / ".agents/skills/local-statistics": "data-analyst",
             self.home / ".codex/skills/local-engineer": "agent-engineer",
+            self.home / ".agents/skills/local-feedback": "feedbacker",
         }
         for folder, name in sources.items():
             folder.mkdir(parents=True)
@@ -162,8 +189,9 @@ class Installation(Sandbox):
         updated = self.rules.read_text()
         self.assertTrue(updated.startswith(original))
         self.assertEqual(updated.count("$product-feature-news"), 1)
-        self.assertEqual(updated.count("$data-analyst"), 1)
+        self.assertEqual(updated.count("<!-- mobile-skills:data-analyst -->"), 1)
         self.assertEqual(updated.count("$agent-engineer"), 1)
+        self.assertEqual(updated.count("$feedbacker"), 1)
         self.assertEqual(updated.count("pm-skill:version-routing"), 1)
         self.assertIn("原群", updated)
         self.cli(INSTALL)
@@ -197,7 +225,8 @@ class Installation(Sandbox):
         original = (
             "个人指令\n<!-- pm-skill:version-routing -->\n- 使用 $product-manager。\n"
             "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
-            "<!-- mobile-skills:agent-engineer -->\n- 使用 $agent-engineer。"
+            "<!-- mobile-skills:agent-engineer -->\n- 使用 $agent-engineer。\n"
+            "<!-- mobile-skills:feedbacker -->\n- 使用 $feedbacker。"
         )
         added = self.check_single_role_upgrade("data-analyst", original)
         self.assertTrue(added.startswith("\n\n<!--"))
@@ -214,9 +243,20 @@ class Installation(Sandbox):
             "本机个人指令\n<!-- pm-skill:version-routing -->\n- 使用 $product-manager。\n"
             "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
             "<!-- mobile-skills:data-analyst -->\n- 使用 $data-analyst。\n"
+            "<!-- mobile-skills:feedbacker -->\n- 使用 $feedbacker。\n"
         )
         added = self.check_single_role_upgrade("agent-engineer", original)
         self.assertTrue(added.startswith("\n<!--"))
+
+    def test_upgrade_installs_feedbacker_only_and_routes_follow_up_analysis_to_data(self):
+        original = (
+            "保留项目规则\n<!-- pm-skill:version-routing -->\n- 使用 $product-manager。\n"
+            "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。\n"
+            "<!-- mobile-skills:data-analyst -->\n- 使用 $data-analyst。\n"
+            "<!-- mobile-skills:agent-engineer -->\n- 使用 $agent-engineer。\n"
+        )
+        added = self.check_single_role_upgrade("feedbacker", original)
+        self.assertIn("$data-analyst", added)
 
     def test_late_path_conflict_blocks_partial_install(self):
         self.skills.mkdir(parents=True)

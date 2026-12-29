@@ -1,0 +1,4 @@
+interface:
+  display_name: "feedbacker · 用户反馈核查"
+  short_description: "联合 data 核对反馈和多轮对话，标出异常位置，生成并核验 HTML 报告"
+  default_prompt: "使用 $feedbacker 核查这条反馈，必要时与 data 核对证据，标明异常轮次并给我 HTML 报告链接。"

@@ -38,13 +38,14 @@ class Workflow(unittest.TestCase):
         added = install(directory)
         self.assertIn("data-analyst", added)
         self.assertIn("agent-engineer", added)
+        self.assertIn("feedbacker", added)
         self.assertEqual(install(directory), [])
-        for name in ("product-manager", "data-analyst", "agent-engineer"):
+        for name in ("product-manager", "data-analyst", "agent-engineer", "feedbacker"):
             self.assertEqual((directory / name).resolve(), ROOT / "roles" / name)
         self.assertEqual((original / "SKILL.md").read_text(), "custom")
 
     def test_occupied_role_path_stops_install_without_writing_other_links(self):
-        for name in ("data-analyst", "agent-engineer"):
+        for name in ("data-analyst", "agent-engineer", "feedbacker"):
             with self.subTest(role=name):
                 directory = self.root / name / "skills"
                 occupied = directory / name
