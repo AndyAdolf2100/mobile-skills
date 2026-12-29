@@ -21,6 +21,7 @@ REQUIRED = (
     "roles/product-manager/scripts/inbox.py",
     "roles/product-manager/references/product-work.md",
     "roles/product-manager/scripts/prd.py",
+    "roles/product-manager/scripts/sync_prd.py",
     "roles/product-manager/references/prd.md",
     "roles/product-manager/scripts/route.py",
     "roles/product-manager/references/routing.md",

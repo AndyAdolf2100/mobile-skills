@@ -1,10 +1,11 @@
-"""定位和修订同一份画圈文档。默认只读，不启动生成器、上传或发布。"""
+"""定位和修订同一份画圈文档。默认只读，正式写入后按已授权的项目配置同步。"""
 
 import argparse
 import fcntl
 import hashlib
 import json
 import os
+import re
 import stat
 import tempfile
 from pathlib import Path
@@ -197,7 +198,38 @@ def propose(location, change):
     return raw, proposed, changed
 
 
-def revise(location, change, *, preview=None, apply=False, channel="terminal"):
+def _edit_task(location, before, local_only):
+    """A supervised edit may write once, locally, against its original snapshot."""
+    if "PM_PRD_TASK" not in os.environ:
+        return None
+    path = Path(os.environ["PM_PRD_TASK"])
+    parent = path.parent.lstat()
+    if (
+        not local_only
+        or path.name != "prd-task.json"
+        or not path.is_absolute()
+        or not stat.S_ISDIR(parent.st_mode)
+        or parent.st_uid != os.getuid()
+        or stat.S_IMODE(parent.st_mode) != 0o700
+        or path.lstat().st_nlink != 1
+    ):
+        raise ValueError("受托改稿只允许在本次任务中写入本地正式稿")
+    task = _load(private_bytes(path))
+    if not re.fullmatch("[0-9a-f]{64}", task.get("task", "")) or task != {
+        "task": task["task"],
+        "project_id": location["project_id"],
+        "version": location["version"],
+        "workspace": location["workspace"],
+        "source": location["prd"]["source"],
+        "before": before,
+    }:
+        raise ValueError("改稿任务与本机项目或原稿不一致，请重新核对")
+    return path.with_name("prd-receipt.json"), task
+
+
+def revise(location, change, *, preview=None, apply=False, channel="terminal", local_only=False):
+    if local_only and not apply:
+        raise ValueError("仅正式写入时可指定只保存本地")
     if apply and (preview or channel not in ("terminal", "chatgpt")):
         raise ValueError("群消息仅生成待审修改。核实授权后从本机写入")
     if apply and "prd.generator" in location.get("missing", []):
@@ -210,6 +242,9 @@ def revise(location, change, *, preview=None, apply=False, channel="terminal"):
         ) as stream:
             stream.write(new)
     if apply:
+        from sync_prd import run_sync
+
+        task = _edit_task(location, result["before"], local_only)
         source = Path(location["prd"]["source"])
         private = Path(location["workspace"]) / "private"
         with (private / "prd.lock").open("a") as lock:
@@ -240,10 +275,29 @@ def revise(location, change, *, preview=None, apply=False, channel="terminal"):
                         current = load_handoff(location)
                         if not current or current[1]["notes_sha256"] != change["notes_sha256"]:
                             raise ValueError("渠道清单已变化，请重新核对")
-                    os.replace(temp, source)
+                    if task is None:
+                        os.replace(temp, source)
+                    else:
+                        receipt, request = task
+                        # Reserve a single receipt before replacing the file. An empty
+                        # or partial receipt can never authorize the outer sync.
+                        with os.fdopen(
+                            os.open(receipt, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w"
+                        ) as out:
+                            os.replace(temp, source)
+                            json.dump(
+                                {**request, "after": result["after"], "items": sorted(changed)}, out
+                            )
+                            out.flush()
+                            os.fsync(out.fileno())
                 finally:
                     temp.unlink(missing_ok=True)
         result["applied"] = True
+        result["sync"] = (
+            {"status": "local-only", "revision": result["after"]}
+            if local_only
+            else run_sync(location, previous=result["before"], expected=result["after"])
+        )
     return result
 
 
@@ -256,10 +310,15 @@ def main():
     parser.add_argument("--channel", default="terminal")
     parser.add_argument("--binding")
     parser.add_argument("--change", type=Path, help="已核对的文字修改单")
+    parser.add_argument(
+        "--local-only", action="store_true", help="配合 --apply 使用，只保存本地正式稿"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--preview", type=Path, help="新建私有预览 JSON")
     mode.add_argument("--apply", action="store_true", help="备份并写入已确认的本地正式稿")
     args = parser.parse_args()
+    if args.local_only and not args.apply:
+        parser.error("--local-only 只与 --apply 一起使用")
     try:
         result = locate(args.project, args.version, args.channel, args.binding)
         if args.change:
@@ -273,6 +332,7 @@ def main():
                 preview=args.preview,
                 apply=args.apply,
                 channel=args.channel,
+                local_only=args.local_only,
             )
         else:
             if args.apply or args.preview:

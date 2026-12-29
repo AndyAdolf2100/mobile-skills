@@ -38,6 +38,12 @@ python3 install.py
 | [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |
 | [报告发布](shared/report-publish/SKILL.md) · `$report-publish` | 核实读者权限，准备发布文件，核对报告 CI 及线上结果 |
 
+## 在多台电脑更新技能
+
+软链接指向本机的仓库。修改链接指向的文件会改变这台电脑上的技能。只有把审核过的通用改动提交并推送到 GitHub，其他电脑才可以拉取。安装程序不会自动推送或定时拉取。项目专用的同名技能独立保留。要共享其中的改进，先把通用部分整理到本仓库，去掉项目资料和凭证。
+
+其他电脑在已有仓库内运行 `git pull --ff-only` 后重开 Codex 会话。若增加了新技能，再运行 `python3 install.py` 补齐。遇到分支分叉或本地冲突时保留两边修改，核对后再更新。
+
 ## 统一的产品经理入口
 
 称呼 PM 或同时要调研和定方案时，`$product-manager` 牵头。它负责[需求登记、长期偏好、规划、交互方案、验收和交付回顾](roles/product-manager/references/product-work.md)。已有渠道的私有材料由原服务保管。[渠道交接脚本](roles/product-manager/references/prd.md#从渠道清单接续)按项目和版本将可核对的文字变化整理成私有修改单。PM 按原意和授权更新同一份正式稿，避免重复登记和误发。
@@ -48,17 +54,20 @@ PM 可按实际任务读写本地项目文件、读取已授权的数据和做�
 
 ## 维护一份正式 PRD
 
-按[正式产品文档的维护与交接](roles/product-manager/references/prd.md)登记实际生成器读的条目源。修改时核对原修订、序号和标题，只处理点名范围，重新生成同一地址的版本文档。可在技能仓库根目录只读检查已登记的示例项目。
+按[正式产品文档的维护与交接](roles/product-manager/references/prd.md)登记原项目生成器读取的条目源。**获准修改正式稿后，PM 默认同步同一份画圈文档。** 界面变化时主动补齐对应截图，其余条目和图片保持原样。查询、仅登记和预览不触发同步。明确只保存在本地时用 `--apply --local-only`。
+
+每个项目按[自动同步说明](roles/product-manager/references/prd.md#正式改稿后自动同步)接入本机私有适配器。未配置或未核验线上结果时，只报告实际完成的步骤。在技能仓库根目录可分别只读检查源稿和当前修订的同步回执。
 
 ```sh
 python3 roles/product-manager/scripts/prd.py --project lists-cn --version 2.1.8
+python3 roles/product-manager/scripts/sync_prd.py --project lists-cn --version 2.1.8
 ```
 
 ## 让各入口找到同一版本
 
 先按[环境构建](roles/product-manager/references/environment.md)和[项目登记](roles/product-manager/references/routing.md)在执行机上配一次本地路径。每个项目和版本共用一份私有登记。不同市场分开。消息正文不能指定可执行命令、凭证或授权。重复消息先核对已有记录。
 
-换电脑只需重装一次技能，按新机器实际路径恢复项目登记。私有配置、项目源码、机器人收发服务、上传适配器和授权不会随包复制。钉钉或微信需要[接入已验权的收件服务](roles/product-manager/references/mobile-setup.md)，ChatGPT 需要连接相应本机工作区。公开文档、群内加密清单和应用部署各走自己的授权流程。
+换电脑只需重装一次技能，按新机器实际路径恢复项目登记。私有配置、项目源码、机器人收发服务、上传与同步适配器和授权不会随包复制。钉钉或微信需要[接入已验权的收件服务](roles/product-manager/references/mobile-setup.md)，ChatGPT 需要连接相应本机工作区。公开文档、群内加密清单和应用部署各走自己的授权流程。
 
 取图按 [iOS → Android → H5](shared/final-version-comparison/references/screenshots.md) 核对各端起止版本和同一状态。仅缺失的原生图才用匹配的 H5 补图。已有项目按[文档交付](roles/product-manager/references/version-delivery.md)续写，使用原生成器和原链接。
 

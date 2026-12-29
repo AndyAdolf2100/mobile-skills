@@ -26,6 +26,8 @@ python3 roles/product-manager/scripts/bootstrap.py --workspace "$WS"
 | `conversation`、`authorized_senders`、`receive_from` | 会话、成员授权范围、接入起始时间和时区 |
 | `permissions`、`secret_refs` | 本项目已确认的操作边界与凭证引用名。实际权限以用户和项目约定为准。不要填密钥、令牌、带签名的地址 |
 
+需要正式稿自动同步时，按[项目接入与回执](prd.md#项目接入与回执)配置工作区私有适配器。环境检查只核对随包脚本是否齐备，真实生成、发布和回传需分别验证。
+
 新项目仓库放在 `repos/`，独立版本工作树放 `worktrees/`，临时证据及核对过的报告放 `artifacts/`。已有本地仓库直接引用。只提供远端时，核实项目和访问权限后克隆到新目录。缺地址、访问权限或目标版本信息时按[接入与验收](mobile-setup.md)只问缺项。
 
 ## 核对移动端工程

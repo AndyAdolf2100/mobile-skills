@@ -80,6 +80,70 @@ class VersionPRD(unittest.TestCase):
         file.write_text(json.dumps(self.config))
         file.chmod(0o600)
 
+    def task_request(self):
+        path = self.private / "prd-task.json"
+        task = {
+            "task": "a" * 64,
+            "project_id": self.location["project_id"],
+            "version": self.location["version"],
+            "workspace": str(self.ws),
+            "source": str(self.source),
+            "before": sha(self.raw),
+        }
+        path.write_text(json.dumps(task))
+        path.chmod(0o600)
+        return path, task
+
+    def test_supervised_local_edit_receipt_is_scoped_private_and_single_use(self):
+        path, task = self.task_request()
+        receipt = self.private / "prd-receipt.json"
+        with patch.dict(os.environ, PM_PRD_TASK=str(path)), patch("sync_prd.run_sync") as run:
+            revise(self.location, self.change, preview=self.private / "preview")
+            self.assertFalse(receipt.exists())
+            with self.assertRaises(ValueError):
+                revise(self.location, self.change, apply=True)
+            self.assertEqual(self.source.read_bytes(), self.raw)
+            result = revise(self.location, self.change, apply=True, local_only=True)
+            self.assertEqual(result["sync"]["status"], "local-only")
+            self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(
+                json.loads(receipt.read_bytes()),
+                {
+                    **task,
+                    "after": sha(self.source.read_bytes()),
+                    "items": [3],
+                },
+            )
+            self.source.write_bytes(self.raw)
+            with self.assertRaises(FileExistsError):
+                revise(self.location, self.change, apply=True, local_only=True)
+            self.assertEqual(self.source.read_bytes(), self.raw)
+            run.assert_not_called()
+
+    def test_untrusted_or_stale_edit_task_cannot_write_or_claim_other_terminal(self):
+        path, task = self.task_request()
+        with patch.dict(os.environ, PM_PRD_TASK=str(path)):
+            for key in task:
+                with self.subTest(key=key):
+                    path.write_text(json.dumps({**task, key: "other"}))
+                    with self.assertRaises(ValueError):
+                        revise(self.location, self.change, apply=True, local_only=True)
+            path.write_text(json.dumps(task))
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                revise(self.location, self.change, apply=True, local_only=True)
+            self.assertEqual(self.source.read_bytes(), self.raw)
+        path.chmod(0o600)
+        revise(self.location, self.change, apply=True, local_only=True)
+        self.assertFalse((self.private / "prd-receipt.json").exists())
+        with patch.dict(os.environ, PM_PRD_TASK=str(path)):
+            route = self.route()
+            self.edit["set"] = {"description": "另一项修改"}
+            self.change["base"] = route["prd"]["revision"]
+            with self.assertRaises(ValueError):
+                revise(route, self.change, apply=True, local_only=True)
+            self.assertEqual(sha(self.source.read_bytes()), route["prd"]["revision"])
+
     def test_every_channel_reads_the_registered_source(self):
         for args in ({"channel": "chatgpt"}, {"channel": "dingtalk", "binding": "list-team"}):
             self.assertEqual(self.route(**args), self.location)
