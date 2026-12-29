@@ -7,6 +7,8 @@ description: 给已脱敏的移动端和网页截图标注红圈与文档子项�
 
 先看需求和实际页面，确认画面、目标控件、对应子项。保留无圈原图，标注只用已核对、已脱敏的副本。缺可靠画面时说明待补，不伪造旧版或把示意图当实拍。不要为了标注改动业务页面。
 
+已有项目若提供 `~/.local/share/mobile-skills/local/red-circle-docs/SKILL.md`，核对其中适用于当前项目的分图、留档和发布要求。相对路径从该本机目录解析。按项目要求分开标注的改动点逐张出图。
+
 ## 选图和定位
 
 - 默认对照当前线上与指定版本的目标效果。若指定历史版本，按指定两端点。分别核对 iOS 和 Android，再用同版同状态的 H5 补缺，图注写清平台、版本、来源、状态和补图原因。正式版本文档沿用 `$final-version-comparison` 的[取图规则](../final-version-comparison/references/screenshots.md)。
@@ -26,6 +28,10 @@ python3 scripts/annotate.py clean.png marked.png \
 ```
 
 每个 `--mark` 依次为子项号、左上角 x 和 y、宽、高、编号位置。使用按正常方向显示的图像像素，从左上角的 0、0 起算。位置可选 `left`、`right`、`top`、`bottom`，或用 `auto` 寻找不越界、不压住其他标注的位置。输出须为新 PNG，目录须已存在。脚本拒绝重复编号、重叠外框和越界，过密时调整或分图。
+
+## 用浏览器拍摄红圈图
+
+已有 Playwright 页面可用[截图脚本](scripts/capture_marked.cjs)的 `captureMarked(page, outputPath, selectors)`。先由调用方准备脱敏数据、页面和滚动位置，指定新的输出路径。传入空数组保存无圈基线。传入选择器数组时，每个选择器必须唯一匹配视口内完整可见的控件。仅截图时显示红圈，结束后清除。需要带编号的图时，保留无圈基线，使用上面的编号脚本。
 
 ## 核对和修订
 

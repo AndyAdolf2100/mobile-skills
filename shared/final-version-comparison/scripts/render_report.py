@@ -3,6 +3,8 @@
 import argparse
 import base64
 import json
+import os
+import runpy
 import shutil
 from html import escape
 from pathlib import Path
@@ -35,7 +37,26 @@ def markdown(text):
     return escape(text, quote=False).replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
 
 
-def render(source, output):
+def project_renderer():
+    """Only a locally maintained project adapter handles the original dictionary API."""
+    root = Path.home() / ".local/share/mobile-skills/local"
+    script = root / "final-version-comparison/scripts/render_report.py"
+    if not script.is_file():
+        raise ValueError("缺少本机项目渲染器，请恢复已审核的项目工具。通用模板不能替代专用文档")
+    for path in (root, script.parent.parent, script.parent, script):
+        info = path.lstat()
+        if path.resolve() != path or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise ValueError("请核对本机项目渲染器的路径、归属和权限")
+    if script.samefile(__file__):
+        raise ValueError("项目渲染器不能指向通用入口")
+    return runpy.run_path(str(script))["render"]
+
+
+def render(source, output, *args, **kwargs):
+    if isinstance(source, dict):
+        return project_renderer()(source, output, *args, **kwargs)
+    if args or kwargs:
+        raise TypeError("通用渲染只接受条目文件和新建报告目录")
     source = Path(source).resolve()
     data = json.loads(source.read_text(encoding="utf-8"))
     rows = data["entries"]
@@ -110,5 +131,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="已核对的条目 JSON")
     parser.add_argument("output", type=Path, help="新建报告目录")
+    parser.add_argument("--project-renderer", action="store_true", help="使用本机专用渲染器")
+    parser.add_argument("--html-name", help="项目自定义网页文件名")
+    parser.add_argument("--md-name", help="项目自定义 Markdown 文件名")
     args = parser.parse_args()
-    render(args.source, args.output)
+    if args.project_renderer or args.html_name or args.md_name:
+        for name in (args.html_name, args.md_name):
+            if name is not None and (not name or name in (".", "..") or Path(name).name != name):
+                parser.error("请只提供文件名")
+        render(
+            json.loads(args.source.read_text(encoding="utf-8")),
+            args.output,
+            html_name=args.html_name or "index.html",
+            md_name=args.md_name or "FINAL_COMPARISON.md",
+        )
+    else:
+        render(args.source, args.output)

@@ -27,6 +27,7 @@ REQUIRED = (
     "roles/product-manager/references/routing.md",
     "shared/red-circle-docs/SKILL.md",
     "shared/red-circle-docs/scripts/annotate.py",
+    "shared/red-circle-docs/scripts/capture_marked.cjs",
     "shared/oss-upload/SKILL.md",
     "shared/oss-upload/scripts/oss_upload.py",
     "shared/report-publish/SKILL.md",
