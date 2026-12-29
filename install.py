@@ -1,0 +1,112 @@
+"""安装 PM 和四项共用技能，保留同名项目技能与已有个人指令。"""
+
+import argparse
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+MIN_PYTHON = (3, 9)
+SKILLS = {
+    "product-manager": ROOT / "roles/product-manager",
+    "final-version-comparison": ROOT / "shared/final-version-comparison",
+    "red-circle-docs": ROOT / "shared/red-circle-docs",
+    "oss-upload": ROOT / "shared/oss-upload",
+    "report-publish": ROOT / "shared/report-publish",
+}
+MARKER = "<!-- pm-skill:version-routing -->"
+RULE = """指定项目和版本的产品需求与评审，无论来自本地终端、已连接此工作区的 ChatGPT 还是已验权的机器人，先用 `$product-manager` 核对项目与版本。用该技能的 `scripts/route.py` 查本机登记的工程、分支和报告路径。缺失或冲突时只澄清缺项，不猜工作目录。PM 用 `$final-version-comparison` 生成和更新画圈文档，作为正式版本 PRD。标注用 `$red-circle-docs`，对象存储用 `$oss-upload`，报告发布用 `$report-publish`。明确交给 Agent 开发工程师或测试工程师的任务由相应角色负责。沿用各项目的权限、群聊隔离和发布约定。"""
+GREETING = """直接称呼 PM（大小写不限）、新产品立项或规划移动版本时使用 `$product-manager`。仅打招呼时简短回应，引用和时间表达不触发。"""
+
+
+def skill_name(path):
+    text = path.read_text(encoding="utf-8")
+    if text.startswith("---"):
+        head = text.split("---", 2)[1]
+        match = re.search(r"(?m)^name:[ \t]*['\"]?([\w-]+)['\"]?[ \t]*$", head)
+        if match:
+            return match.group(1)
+    return path.parent.name
+
+
+def install(directory, extra=()):
+    directory = Path(directory).expanduser().resolve()
+    if directory == ROOT or ROOT in directory.parents:
+        raise ValueError("请选择仓库以外的技能目录")
+    installed = {}
+    for location in (directory, *extra):
+        for path in sorted(location.glob("*/SKILL.md")):
+            if path.is_file():
+                installed.setdefault(skill_name(path), path.parent)
+    pending = []
+    for name, source in SKILLS.items():
+        target = directory / name
+        if not (source / "SKILL.md").is_file() or skill_name(source / "SKILL.md") != name:
+            raise ValueError(f"请核对 {source.relative_to(ROOT)}/SKILL.md")
+        if name in installed:
+            print(f"跳过已安装的 {name}")
+        elif target.exists() or target.is_symlink():
+            raise ValueError(f"{name} 路径被占用或链接失效，请先核对。未改动已有文件")
+        else:
+            pending.append((name, target, source))
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, target, source in pending:
+        target.symlink_to(source, target_is_directory=True)
+        print(f"已安装 {name}")
+    return [name for name, _, _ in pending]
+
+
+def read_rules(path):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("AGENTS.md 不是普通文件，未改写。请核对 PM 入口")
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def add_rules(path, previous):
+    if MARKER in previous:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(
+        path,
+        "a",
+        encoding="utf-8",
+        opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW, 0o600),
+    ) as out:
+        if previous:
+            out.write("\n" if previous.endswith("\n") else "\n\n")
+        out.write(MARKER + "\n")
+        if "$product-manager" not in previous:
+            out.write("## 移动产品与画圈文档\n\n- " + GREETING + "\n")
+        out.write("- " + RULE + "\n")
+    print("已追加 PM 入口说明")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    default_home = Path.home() / ".codex"
+    home = Path(os.environ.get("CODEX_HOME") or default_home).expanduser()
+    personal = Path.home() / ".agents/skills"
+    parser.add_argument("--skills-dir", type=Path, help="仅安装到指定技能目录，不写个人指令")
+    parser.add_argument("--without-rules", action="store_true", help="不追加个人指令")
+    args = parser.parse_args()
+    if sys.version_info[:2] < MIN_PYTHON:
+        parser.error("需要 Python 3.9 或更新版本")
+    try:
+        directory = args.skills_dir or (personal if home == default_home else home / "skills")
+        extras = {personal, default_home / "skills", home / "skills"} - {directory}
+        rules = home / "AGENTS.md"
+        write_rules = not args.skills_dir and not args.without_rules
+        previous = read_rules(rules) if write_rules else ""
+        added = install(directory, () if args.skills_dir else sorted(extras))
+        if write_rules:
+            add_rules(rules, previous)
+        print(
+            f"新增 {len(added)} 个，已安装 {len(SKILLS) - len(added)} 个。请在新的 Codex 会话中核对 /skills。"
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

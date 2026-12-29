@@ -1,0 +1,4 @@
+interface:
+  display_name: "PM · 产品经理"
+  short_description: "核对线上体验与双端工程，按版本维护画圈文档、验收标准和交付记录"
+  default_prompt: "使用 $product-manager 核对指定项目与版本，评估需求并更新正式画圈文档。"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "报告发布"
+  short_description: "为经审核的版本报告核验图片链接，准备独立发布目录并跟踪文档上线结果"

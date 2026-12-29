@@ -1,0 +1,3 @@
+interface:
+  display_name: "画圈文档"
+  short_description: "按版本对比移动端页面，在前后图标注变化，同步生成网页、Markdown 和离线版"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "红圈标注"
+  short_description: "在脱敏截图副本上按确认的像素范围画红圈，标明对应文档子项编号"

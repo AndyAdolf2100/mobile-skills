@@ -1,0 +1,40 @@
+# Render on an isolated, reviewed preview branch in your private report project.
+# Provide PM_SSH_TARGET, PM_DOCS_ROOT and PM_DOCS_URL through trusted CI settings.
+stages: [build, deploy]
+
+preview_build:
+  stage: build
+  tags: [PREVIEW_RUNNER]
+  only: [PREVIEW_BRANCH]
+  script:
+    - bash ci/package.sh
+  artifacts:
+    paths: [build/]
+    expire_in: 1 day
+
+preview_deploy:
+  stage: deploy
+  tags: [PREVIEW_RUNNER]
+  only: [PREVIEW_BRANCH]
+  dependencies: [preview_build]
+  script:
+    - |
+      set -eu
+      slug=PREVIEW_BRANCH
+      test "$CI_COMMIT_REF_NAME" = "$slug"
+      test -n "$PM_SSH_TARGET"
+      test -n "$PM_DOCS_ROOT"
+      test -n "$PM_DOCS_URL"
+      case "$PM_DOCS_ROOT" in /*) ;; *) exit 1 ;; esac
+      case "$PM_DOCS_URL" in https://*) ;; *) exit 1 ;; esac
+      printf '%s\n' "$PM_DOCS_ROOT" | grep -Eq '^/[a-zA-Z0-9/_-]+$'
+      printf '%s\n' "$slug" | grep -Eq '^pm-preview-[a-z0-9-]+$'
+      stage=$(ssh -o BatchMode=yes "$PM_SSH_TARGET" "mktemp -d '$PM_DOCS_ROOT/.$slug.XXXXXXXX'")
+      case "$stage" in "$PM_DOCS_ROOT/.$slug."????????) ;; *) exit 1 ;; esac
+      scp -B build/index.html build/before.svg build/after.svg build/SHA256SUMS "$PM_SSH_TARGET:$stage/"
+      ssh -o BatchMode=yes "$PM_SSH_TARGET" "bash -s -- '$stage' '$PM_DOCS_ROOT/$slug'" < ci/activate.sh
+      for page in index.html assets/before.svg assets/after.svg; do
+        curl --fail --silent --show-error --max-time 20 --retry 2 "$PM_DOCS_URL/$slug/$page" -o build/readback
+        cmp "public/$page" build/readback
+      done
+      echo "Verified $PM_DOCS_URL/$slug/index.html"

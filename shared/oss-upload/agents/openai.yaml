@@ -1,0 +1,3 @@
+interface:
+  display_name: "OSS 上传"
+  short_description: "按内容复用已审核文件，增量上传到指定 OSS 并核验公开链接"

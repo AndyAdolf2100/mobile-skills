@@ -1,0 +1,65 @@
+# Mobile Skills · PM
+
+团队有三个角色，PM、Agent 开发工程师和测试工程师。第一阶段交付 PM 及四项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
+
+- `roles/product-manager/` 是产品经理入口。
+- `shared/` 存放画圈文档、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
+- 既有机器人的收件、鉴权、加密交付和日报仍由项目自己的服务运行。技能包不启动第二个收件服务。
+
+> PM，清单国内版 2.1.8，只改第 3 条。把右上角的「＋」换成「新建」，点击后打开的页面不变。先给我看画圈文档。
+
+在已接入的钉钉、终端或能访问同一工作区的 ChatGPT 里都可以这样说。PM 先按项目、市场和版本找到工程、分支和已有文档，核实当前线上体验与改动的可行性，只改指定内容并保留其他截图。证据缺失或发现异常时[主动上报](roles/product-manager/references/review.md)。
+
+## 一次安装
+
+若有仓库的 SSH 访问权限，新电脑可用以下命令获取并安装。已有本地仓库时直接在该目录安装。
+
+```sh
+git clone git@github.com:AndyAdolf2100/mobile-skills.git "$HOME/workspace/mobile-skills" && "$HOME/workspace/mobile-skills/install.command"
+```
+
+macOS 或 Linux 需要 Python 3.9 及以上版本。先把整个文件夹放在准备长期保留的位置。Mac 可双击 [install.command](install.command)，也可以在文件夹里运行以下命令。
+
+```sh
+python3 install.py
+```
+
+默认安装到 `~/.agents/skills`。显式设置其他 `CODEX_HOME` 时安装到该目录下的 `skills`。同时检查上述目录和 `~/.codex/skills`，按技能声明名称跳过已有版本，只为缺少的技能创建软链接。重复运行保留已有技能和个人指令。已有同名的项目专用技能继续按原项目使用。勿删除或移动被链接的目录。若此前安装过其他来源的 PM，核对是否提供 `scripts/route.py`。
+
+默认在个人 `AGENTS.md` 追加一次 PM 入口约定。只装技能可用 `python3 install.py --without-rules`。在新的 Codex 会话用 `/skills` 核对。每项都能单独调用。
+
+| 技能 | 什么时候用 |
+| --- | --- |
+| [产品经理](roles/product-manager/SKILL.md) · `$product-manager` | 称呼 PM 或交代版本需求，按项目定位、调研、核对可行性并协调交付 |
+| [画圈文档](shared/final-version-comparison/SKILL.md) · `$final-version-comparison` | 对比线上现状与改后效果，同源生成网页、Markdown 和离线版 |
+| [红圈标注](shared/red-circle-docs/SKILL.md) · `$red-circle-docs` | 在脱敏副本画圈、标子项编号。实际画图需要 Pillow 10.1 或更高版本 |
+| [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |
+| [报告发布](shared/report-publish/SKILL.md) · `$report-publish` | 核实读者权限，准备发布文件，核对报告 CI 及线上结果 |
+
+## 维护一份正式 PRD
+
+按[正式产品文档的维护与交接](roles/product-manager/references/prd.md)登记实际生成器读的条目源。修改时核对原修订、序号和标题，只处理点名范围，重新生成同一地址的版本文档。可在技能仓库根目录只读检查已登记的示例项目。
+
+```sh
+python3 roles/product-manager/scripts/prd.py --project lists-cn --version 2.1.8
+```
+
+## 让各入口找到同一版本
+
+先按[环境构建](roles/product-manager/references/environment.md)和[项目登记](roles/product-manager/references/routing.md)在执行机上配一次本地路径。每个项目和版本共用一份私有登记。不同市场分开。消息正文不能指定可执行命令、凭证或授权。重复消息先核对已有记录。
+
+换电脑只需重装一次技能，按新机器实际路径恢复项目登记。私有配置、项目源码、机器人收发服务、上传适配器和授权不会随包复制。钉钉或微信需要[接入已验权的收件服务](roles/product-manager/references/mobile-setup.md)，ChatGPT 需要连接相应本机工作区。公开文档、群内加密清单和应用部署各走自己的授权流程。
+
+取图按 [iOS → Android → H5](shared/final-version-comparison/references/screenshots.md) 核对各端起止版本和同一状态。仅缺失的原生图才用匹配的 H5 补图。已有项目按[文档交付](roles/product-manager/references/version-delivery.md)续写，使用原生成器和原链接。
+
+## 本地演练
+
+需 Git 2.31 及以上版本。在技能仓库根目录执行。以下命令创建独立工作区，演练使用虚构资料。再次演练选择未使用的输出目录。
+
+```sh
+WS="$HOME/.local/share/product-manager/my-list"
+python3 roles/product-manager/scripts/bootstrap.py --workspace "$WS"
+"$WS/.venv/bin/python" roles/product-manager/scripts/simulate.py --output "$WS/artifacts/demo-01"
+```
+
+打开 `$WS/artifacts/demo-01/site/index.html`。同目录还有离线版和 Markdown，上一级有模拟记录 `trace.json`。仓库 CI 只测试并保存虚构样例，不会发送群消息、上传 OSS 或部署真实报告。
