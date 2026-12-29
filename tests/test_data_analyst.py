@@ -74,7 +74,7 @@ class AnalystRouting(unittest.TestCase):
             "default_environment": "prod",
             "sources": {
                 "business": ["prod", "test", "dev"],
-                "ops": ["test", "dev"],
+                "ops": ["prod", "test", "dev"],
                 "prompts": ["prod"],
             },
             "private_note": "private-profile-marker",
@@ -121,7 +121,10 @@ class AnalystRouting(unittest.TestCase):
     def test_cli_rejects_duplicate_environment_without_choosing_last(self):
         args = [str(SCRIPT), "--environment", "test", "--environment=prod"]
         with patch.object(sys, "argv", args), patch.object(analyst, "route") as lookup:
-            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+            with (
+                redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as stopped,
+            ):
                 analyst.main()
             self.assertEqual(stopped.exception.code, 2)
             lookup.assert_not_called()
@@ -134,7 +137,10 @@ class AnalystRouting(unittest.TestCase):
         self.assertEqual(self.route(environment="test")["environment"], "test")
 
     def test_sources_are_authorized_independently_without_fallback(self):
-        for source, permitted in (("ops", {"test", "dev"}), ("prompts", {"prod"})):
+        for source, permitted in (
+            ("ops", {"prod", "test", "dev"}),
+            ("prompts", {"prod"}),
+        ):
             for env in ("prod", "test", "dev"):
                 with self.subTest(source=source, environment=env):
                     if env in permitted:
@@ -145,9 +151,11 @@ class AnalystRouting(unittest.TestCase):
                     else:
                         with self.assertRaises(ValueError):
                             self.route(source=source, environment=env)
+        self.assertEqual(self.route(source="ops")["environment"], "prod")
+        self.assertEqual(self.route(source="prompts")["environment"], "prod")
+        self.save(sources={"business": ["prod"], "ops": ["test", "dev"]})
         with self.assertRaises(ValueError):
             self.route(source="ops")
-        self.assertEqual(self.route(source="prompts")["environment"], "prod")
         self.save(sources={"business": ["prod"], "ops": "prod"})
         for source in ("ops", "prompts"):
             with self.assertRaises(ValueError):
