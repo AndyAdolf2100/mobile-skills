@@ -60,3 +60,7 @@ python3 -IB "$HOME/.local/share/mobile-skills/local/data-analyst/scripts/prompts
 ```
 
 该工具的 `hasMore` 仅说明预览是否超限。以 `status=ok` 且 `truncated=false` 判断本次汇总完整。`offline` 只能证明参数通过校验。需要分析话题时另核对获准的数据范围，不能用条数推断用户聊了什么。
+
+### 与工程师联合复盘
+
+[早晚复盘](../../agent-engineer/references/prompt-review.md)使用 [prompt_review.py](../scripts/prompt_review.py)。仅在本机已授权的适配器支持 `iter_window(start, end)` 时取数。两个参数均为不带时区的北京时间 datetime，精确到分钟。返回从新到旧的四列或五列记录，依次为北京时间（精确到秒）、用户输入、首次回复正文、导出的返回结果及可选账号，均为字符串。适配器须校验身份、时间和返回格式，按上文处理完整导出与超限分段。任一段失败抛异常，不能静默返回空或部分结果。原始行只供本机进程在内存中汇总。私有适配器和密钥不随仓库分发。
