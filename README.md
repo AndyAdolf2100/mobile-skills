@@ -1,8 +1,9 @@
 # Mobile Skills · PM
 
-团队有三个角色，PM、Agent 开发工程师和测试工程师。第一阶段交付 PM 及四项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
+团队有三个角色，PM、Agent 开发工程师和测试工程师。第一阶段交付 PM、它的调研助手和四项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
 
 - `roles/product-manager/` 是产品经理入口。
+- `roles/product-feature-news/` 是 PM 的调研助手，负责调研、记录和按既有授权回传钉钉。
 - `shared/` 存放画圈文档、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
 - 既有机器人的收件、鉴权、加密交付和日报仍由项目自己的服务运行。技能包不启动第二个收件服务。
 
@@ -31,10 +32,19 @@ python3 install.py
 | 技能 | 什么时候用 |
 | --- | --- |
 | [产品经理](roles/product-manager/SKILL.md) · `$product-manager` | 称呼 PM 或交代版本需求，按项目定位、调研、核对可行性并协调交付 |
+| [产品调研](roles/product-feature-news/SKILL.md) · `$product-feature-news` | 研究产品现状、用户反馈或竞品动态，保存依据，并向已授权的原钉钉群交付一次 |
 | [画圈文档](shared/final-version-comparison/SKILL.md) · `$final-version-comparison` | 对比线上现状与改后效果，同源生成网页、Markdown 和离线版 |
 | [红圈标注](shared/red-circle-docs/SKILL.md) · `$red-circle-docs` | 在脱敏副本画圈、标子项编号。实际画图需要 Pillow 10.1 或更高版本 |
 | [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |
 | [报告发布](shared/report-publish/SKILL.md) · `$report-publish` | 核实读者权限，准备发布文件，核对报告 CI 及线上结果 |
+
+## 统一的产品经理入口
+
+称呼 PM 或同时要调研和定方案时，`$product-manager` 牵头。它负责[需求登记、长期偏好、规划、交互方案、验收和交付回顾](roles/product-manager/references/product-work.md)。已有渠道的私有材料由原服务保管。[渠道交接脚本](roles/product-manager/references/prd.md#从渠道清单接续)按项目和版本将可核对的文字变化整理成私有修改单。PM 按原意和授权更新同一份正式稿，避免重复登记和误发。
+
+只想了解同类产品时可直接说「调研一下同类应用最近怎么做首次引导」。`$product-feature-news` 核查事实、记录结论，再按[既有授权向原钉钉群交付一次](roles/product-feature-news/references/delivery.md)。查询记录、PM 内部核对、明确不发或缺少绑定时不发群。日报沿用原服务。PM 决定是否将研究建议提交用户确认，调研助手不写正式需求。
+
+PM 可按实际任务读写本地项目文件、读取已授权的数据和做分析。支持[查看或调整 PM 的模型和思考等级](roles/product-manager/references/access.md)，可只改本次，也可设置后续默认值。生效范围是接入该设置的新 PM 执行任务。安装技能不会改变系统权限。
 
 ## 维护一份正式 PRD
 

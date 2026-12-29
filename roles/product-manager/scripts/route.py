@@ -117,8 +117,10 @@ def locate(project, version, channel="terminal", binding=None, home=None):
     notes = cfg.get("bot_notes")
     if notes:
         file = ws / Path(notes).expanduser()
-        if file.is_file() and not file.is_symlink():
-            report["bot_notes"] = str(file.resolve())
+        if file.is_symlink() or (file.is_file() and file.resolve() != file.absolute()):
+            raise ValueError("渠道清单路径不能重定向")
+        if file.is_file():
+            report["bot_notes"] = str(file)
     if not cfg.get("baseline"):
         missing.append("baseline")
     return {

@@ -1,0 +1,4 @@
+interface:
+  display_name: "产品调研分析助手"
+  short_description: "核查产品现状、用户与竞品变化，记录调研和日报，按授权向产品钉钉原群交付一次"
+  default_prompt: "使用 $product-feature-news 调研这个问题，区分事实、推断和待核项，记录结论并按既有授权交付。"

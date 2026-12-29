@@ -1,4 +1,4 @@
-"""安装 PM 和四项共用技能，保留同名项目技能与已有个人指令。"""
+"""安装 PM、调研助手和四项共用技能，保留同名项目技能与已有个人指令。"""
 
 import argparse
 import os
@@ -10,12 +10,15 @@ ROOT = Path(__file__).resolve().parent
 MIN_PYTHON = (3, 9)
 SKILLS = {
     "product-manager": ROOT / "roles/product-manager",
+    "product-feature-news": ROOT / "roles/product-feature-news",
     "final-version-comparison": ROOT / "shared/final-version-comparison",
     "red-circle-docs": ROOT / "shared/red-circle-docs",
     "oss-upload": ROOT / "shared/oss-upload",
     "report-publish": ROOT / "shared/report-publish",
 }
 MARKER = "<!-- pm-skill:version-routing -->"
+RESEARCH_MARKER = "<!-- pm-skill:feature-news -->"
+RESEARCH_RULE = """单独调研、竞品动态和调研记录用 `$product-feature-news`。完成独立调研后保存记录，按已有授权向已绑定的产品钉钉原群交付一次。仅查历史、PM 内部核对、用户要求不发或无授权时不发送。点名 PM 或兼有决策、登记、规划、设计、文档修订时由 `$product-manager` 牵头，调研助手只交回依据。"""
 RULE = """指定项目和版本的产品需求与评审，无论来自本地终端、已连接此工作区的 ChatGPT 还是已验权的机器人，先用 `$product-manager` 核对项目与版本。用该技能的 `scripts/route.py` 查本机登记的工程、分支和报告路径。缺失或冲突时只澄清缺项，不猜工作目录。PM 用 `$final-version-comparison` 生成和更新画圈文档，作为正式版本 PRD。标注用 `$red-circle-docs`，对象存储用 `$oss-upload`，报告发布用 `$report-publish`。明确交给 Agent 开发工程师或测试工程师的任务由相应角色负责。沿用各项目的权限、群聊隔离和发布约定。"""
 GREETING = """直接称呼 PM（大小写不限）、新产品立项或规划移动版本时使用 `$product-manager`。仅打招呼时简短回应，引用和时间表达不触发。"""
 
@@ -64,7 +67,7 @@ def read_rules(path):
 
 
 def add_rules(path, previous):
-    if MARKER in previous:
+    if MARKER in previous and RESEARCH_MARKER in previous:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(
@@ -75,10 +78,13 @@ def add_rules(path, previous):
     ) as out:
         if previous:
             out.write("\n" if previous.endswith("\n") else "\n\n")
-        out.write(MARKER + "\n")
-        if "$product-manager" not in previous:
-            out.write("## 移动产品与画圈文档\n\n- " + GREETING + "\n")
-        out.write("- " + RULE + "\n")
+        if MARKER not in previous:
+            out.write(MARKER + "\n")
+            if "$product-manager" not in previous:
+                out.write("## 移动产品与画圈文档\n\n- " + GREETING + "\n")
+            out.write("- " + RULE + "\n")
+        if RESEARCH_MARKER not in previous:
+            out.write(RESEARCH_MARKER + "\n- " + RESEARCH_RULE + "\n")
     print("已追加 PM 入口说明")
 
 

@@ -12,6 +12,14 @@ from pathlib import Path
 MIN_PYTHON = (3, 9)
 ROOT = Path(__file__).resolve().parents[3]
 REQUIRED = (
+    "roles/product-manager/scripts/pm_model.py",
+    "roles/product-manager/references/access.md",
+    "roles/product-feature-news/SKILL.md",
+    "roles/product-feature-news/agents/openai.yaml",
+    "roles/product-feature-news/references/delivery.md",
+    "roles/product-feature-news/scripts/research.py",
+    "roles/product-manager/scripts/inbox.py",
+    "roles/product-manager/references/product-work.md",
     "roles/product-manager/scripts/prd.py",
     "roles/product-manager/references/prd.md",
     "roles/product-manager/scripts/route.py",

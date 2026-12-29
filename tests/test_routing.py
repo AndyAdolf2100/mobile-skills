@@ -13,6 +13,7 @@ INSTALL = ROOT / "install.py"
 ROUTE = ROOT / "roles/product-manager/scripts/route.py"
 SKILLS = {
     "product-manager",
+    "product-feature-news",
     "final-version-comparison",
     "red-circle-docs",
     "oss-upload",
@@ -110,7 +111,7 @@ class Installation(Sandbox):
         for name in SKILLS:
             link = self.skills / name
             self.assertTrue(link.is_symlink())
-            group = "roles" if name == "product-manager" else "shared"
+            group = "roles" if name in {"product-manager", "product-feature-news"} else "shared"
             self.assertEqual(link.resolve(), ROOT / group / name)
             self.assertTrue((link / "SKILL.md").is_file())
         rules = self.rules.read_text()
@@ -146,6 +147,19 @@ class Installation(Sandbox):
             self.assertEqual((folder / "SKILL.md").read_bytes(), before[folder])
             self.assertFalse((self.skills / name).exists())
         self.assertTrue((self.skills / "product-manager").is_symlink())
+
+    def test_upgrade_keeps_version_rules_and_adds_only_one_research_entry(self):
+        self.codex.mkdir()
+        original = "<!-- pm-skill:version-routing -->\n- PM 使用 $product-manager。\n"
+        self.rules.write_text(original)
+        self.cli(INSTALL)
+        updated = self.rules.read_text()
+        self.assertTrue(updated.startswith(original))
+        self.assertEqual(updated.count("$product-feature-news"), 1)
+        self.assertEqual(updated.count("pm-skill:version-routing"), 1)
+        self.assertIn("原群", updated)
+        self.cli(INSTALL)
+        self.assertEqual(self.rules.read_text(), updated)
 
     def test_late_path_conflict_blocks_partial_install(self):
         self.skills.mkdir(parents=True)

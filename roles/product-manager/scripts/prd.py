@@ -106,6 +106,40 @@ def inspect_prd(location):
     return raw, doc
 
 
+def private_bytes(path):
+    info = path.lstat()
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_uid != os.getuid()
+        or stat.S_IMODE(info.st_mode) & 0o077
+        or path.resolve() != path
+    ):
+        raise ValueError("请核对交接文件的类型、归属和私有权限")
+    return path.read_bytes()
+
+
+def load_handoff(location):
+    notes = location["report"].get("bot_notes")
+    if not notes:
+        return None
+    path = Path(notes)
+    meta = path.with_suffix(".pm.json")
+    if not meta.is_file():
+        raise ValueError("旧记录缺少版本交接凭据，需人工核对原稿和来源")
+    info = _load(private_bytes(meta))
+    raw = private_bytes(path)
+    expected = {
+        "format": 1,
+        "project_id": location["project_id"],
+        "version": location["version"],
+        "base": location["prd"]["revision"],
+        "notes_sha256": sha(raw),
+    }
+    if not expected["project_id"] or type(info.get("format")) is not int or info != expected:
+        raise ValueError("项目、版本、群清单或原稿修订已变化，停止合并并核对差异")
+    return _load(raw), expected
+
+
 def propose(location, change):
     """Accept an explicit, reviewed field selection only. No unstructured chat input."""
     raw, doc = inspect_prd(location)
@@ -115,12 +149,14 @@ def propose(location, change):
         raise ValueError("项目或版本不匹配")
     if change.get("base") != sha(raw):
         raise ValueError("原稿已有新修订，请核对后再修改")
+    keys = {"project_id", "version", "base", "updates"}
+    if "notes_sha256" in change:
+        current = load_handoff(location)
+        if not current or current[1]["notes_sha256"] != change["notes_sha256"]:
+            raise ValueError("已有更新的渠道清单，请重新核对")
+        keys.add("notes_sha256")
     updates = change.get("updates")
-    if (
-        set(change) != {"project_id", "version", "base", "updates"}
-        or not isinstance(updates, list)
-        or not updates
-    ):
+    if set(change) != keys or not isinstance(updates, list) or not updates:
         raise ValueError("请明确指定本次要修改的字段")
     changed = {}
     for edit in updates:
@@ -200,6 +236,10 @@ def revise(location, change, *, preview=None, apply=False, channel="terminal"):
                     temp.chmod(stat.S_IMODE(source.stat().st_mode) & 0o666)
                     if source.resolve() != source or source.read_bytes() != raw:
                         raise ValueError("正式稿已变化，已保留原稿和备份")
+                    if "notes_sha256" in change:
+                        current = load_handoff(location)
+                        if not current or current[1]["notes_sha256"] != change["notes_sha256"]:
+                            raise ValueError("渠道清单已变化，请重新核对")
                     os.replace(temp, source)
                 finally:
                     temp.unlink(missing_ok=True)
@@ -223,9 +263,13 @@ def main():
     try:
         result = locate(args.project, args.version, args.channel, args.binding)
         if args.change:
+            data = args.change.read_bytes()
+            change = _load(data)
+            if "notes_sha256" in change and private_bytes(args.change.absolute()) != data:
+                raise ValueError("渠道修改单已变化，请重新核对")
             output = revise(
                 result,
-                _load(args.change.read_bytes()),
+                change,
                 preview=args.preview,
                 apply=args.apply,
                 channel=args.channel,
