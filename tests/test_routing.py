@@ -1,4 +1,4 @@
-"""Exercise both entry points with disposable local homes and no Git transport."""
+"""Exercise installation and routing with disposable local homes and no Git transport."""
 
 import json
 import os
@@ -11,9 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install.py"
 ROUTE = ROOT / "roles/product-manager/scripts/route.py"
-SKILLS = {
-    "product-manager",
-    "product-feature-news",
+ROLES = {"product-manager", "product-feature-news", "data-analyst"}
+SKILLS = ROLES | {
     "final-version-comparison",
     "red-circle-docs",
     "oss-upload",
@@ -75,6 +74,8 @@ class Installation(Sandbox):
         self.assertFalse((self.home / ".codex/skills").exists())
         rules = self.home / ".codex/AGENTS.md"
         previous = rules.read_bytes()
+        self.assertEqual(rules.stat().st_mode & 0o777, 0o600)
+        self.assertIn("$data-analyst", previous.decode())
         self.assertIn("$final-version-comparison", previous.decode())
         self.assertIn("正式版本 PRD", previous.decode())
         self.env["CODEX_HOME"] = str(self.home / ".codex")
@@ -111,11 +112,12 @@ class Installation(Sandbox):
         for name in SKILLS:
             link = self.skills / name
             self.assertTrue(link.is_symlink())
-            group = "roles" if name in {"product-manager", "product-feature-news"} else "shared"
+            group = "roles" if name in ROLES else "shared"
             self.assertEqual(link.resolve(), ROOT / group / name)
             self.assertTrue((link / "SKILL.md").is_file())
         rules = self.rules.read_text()
         self.assertIn("$product-manager", rules)
+        self.assertEqual(rules.count("$data-analyst"), 1)
         self.assertIn("scripts/route.py", rules)
         links = {item: item.lstat().st_ino for item in self.skills.iterdir()}
         self.cli(INSTALL)
@@ -130,6 +132,7 @@ class Installation(Sandbox):
             local: "final-version-comparison",
             global_skill: "report-publish",
             legacy: "red-circle-docs",
+            self.home / ".agents/skills/local-statistics": "data-analyst",
         }
         for folder, name in sources.items():
             folder.mkdir(parents=True)
@@ -148,7 +151,7 @@ class Installation(Sandbox):
             self.assertFalse((self.skills / name).exists())
         self.assertTrue((self.skills / "product-manager").is_symlink())
 
-    def test_upgrade_keeps_version_rules_and_adds_only_one_research_entry(self):
+    def test_upgrade_keeps_version_rules_and_adds_missing_roles_once(self):
         self.codex.mkdir()
         original = "<!-- pm-skill:version-routing -->\n- PM 使用 $product-manager。\n"
         self.rules.write_text(original)
@@ -156,10 +159,44 @@ class Installation(Sandbox):
         updated = self.rules.read_text()
         self.assertTrue(updated.startswith(original))
         self.assertEqual(updated.count("$product-feature-news"), 1)
+        self.assertEqual(updated.count("$data-analyst"), 1)
         self.assertEqual(updated.count("pm-skill:version-routing"), 1)
         self.assertIn("原群", updated)
         self.cli(INSTALL)
         self.assertEqual(self.rules.read_text(), updated)
+
+    def test_upgrade_existing_roles_adds_only_analyst_and_preserves_private_rules(self):
+        self.skills.mkdir(parents=True)
+        for name in SKILLS - {"data-analyst"}:
+            target = ROOT / ("roles" if name in ROLES else "shared") / name
+            (self.skills / name).symlink_to(target, target_is_directory=True)
+        original = (
+            "个人指令\n<!-- pm-skill:version-routing -->\n- 使用 $product-manager。\n"
+            "<!-- pm-skill:feature-news -->\n- 使用 $product-feature-news。"
+        )
+        self.rules.write_text(original)
+        self.rules.chmod(0o600)
+        links = {item: item.lstat().st_ino for item in self.skills.iterdir()}
+        self.cli(INSTALL)
+        self.assertEqual({p.name for p in self.skills.iterdir()}, SKILLS)
+        self.assertEqual((self.skills / "data-analyst").resolve(), ROOT / "roles/data-analyst")
+        self.assertEqual({item: item.lstat().st_ino for item in links}, links)
+        updated = self.rules.read_text()
+        marker = "<!-- mobile-skills:data-analyst -->"
+        self.assertTrue(updated.startswith(original + "\n\n" + marker))
+        self.assertEqual(updated.count(marker), 1)
+        self.assertEqual(updated.count("$data-analyst"), 1)
+        added = updated[len(original):]
+        for phrase in (
+            "数据分析师", "data（大小写不限）", "问 data", "让 data 查", "仅打招呼", "简短回应",
+            "英文句子、变量、代码或字段名中的普通 data 不触发", "业务统计", "漏斗", "留存", "付费分析",
+            "点名 PM", "正式产品决策", "单独使用", "scripts/route.py", "统计工程",
+            "渠道授权", "国内正式（prod）、test、dev", "只读指定环境", "不跨环境回退", "脱敏", "不触发发布或部署",
+        ):
+            self.assertIn(phrase, added)
+        self.cli(INSTALL)
+        self.assertEqual(self.rules.read_text(), updated)
+        self.assertEqual(self.rules.stat().st_mode & 0o777, 0o600)
 
     def test_late_path_conflict_blocks_partial_install(self):
         self.skills.mkdir(parents=True)

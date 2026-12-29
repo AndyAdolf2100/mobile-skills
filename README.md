@@ -1,9 +1,10 @@
-# Mobile Skills · PM
+# Mobile Skills · PM 与数据分析师
 
-团队有三个角色，PM、Agent 开发工程师和测试工程师。第一阶段交付 PM、它的调研助手和四项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
+团队分为 PM、数据分析师、Agent 开发工程师和测试工程师。当前提供 PM、调研助手、数据分析师和四项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
 
 - `roles/product-manager/` 是产品经理入口。
 - `roles/product-feature-news/` 是 PM 的调研助手，负责调研、记录和按既有授权回传钉钉。
+- `roles/data-analyst/` 是数据分析师入口，小名 data。按[本机登记](roles/data-analyst/references/routing.md)定位统计工程，核对环境后只读查询。
 - `shared/` 存放画圈文档、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
 - 既有机器人的收件、鉴权、加密交付和日报仍由项目自己的服务运行。技能包不启动第二个收件服务。
 
@@ -11,13 +12,18 @@
 
 在已接入的钉钉、终端或能访问同一工作区的 ChatGPT 里都可以这样说。PM 先按项目、市场和版本找到工程、分支和已有文档，核实当前线上体验与改动的可行性，只改指定内容并保留其他截图。证据缺失或发现异常时[主动上报](roles/product-manager/references/review.md)。
 
+> data，国内正式昨天 10 点到 11 点有多少条用户输入？其中多少条有保存的回复正文？
+
+data 核对统计范围、时间和数据完整性。查询指定账号的 Agent 会话时走已授权的 `/ops` 入口。跨账号的时段汇总使用统计项目的用户输入查询。安装技能后，每台机器需单独登记统计来源和已有授权，安装包不包含凭证。
+
 ## 目录导航
 
 ```text
 mobile-skills/
 ├── roles/
 │   ├── product-manager/           需求、版本、环境检查、正式文档同步
-│   └── product-feature-news/      调研、记录和日报
+│   ├── product-feature-news/      调研、记录和日报
+│   └── data-analyst/              统计、指标复核与异常分析
 ├── shared/
 │   ├── final-version-comparison/  画圈文档
 │   ├── red-circle-docs/           红圈标注
@@ -47,12 +53,13 @@ python3 install.py
 
 默认安装到 `~/.agents/skills`。显式设置其他 `CODEX_HOME` 时安装到该目录下的 `skills`。同时检查上述目录和 `~/.codex/skills`，按技能声明名称跳过已有版本，只为缺少的技能创建软链接。重复运行保留已有技能和个人指令。已有同名的项目专用技能继续按原项目使用。勿删除或移动被链接的目录。若此前安装过其他来源的 PM，核对是否提供 `scripts/route.py`。
 
-默认在个人 `AGENTS.md` 追加一次 PM 入口约定。只装技能可用 `python3 install.py --without-rules`。在新的 Codex 会话用 `/skills` 核对。每项都能单独调用。
+默认在个人 `AGENTS.md` 追加一次 PM、调研助手与 data 的入口约定。只装技能可用 `python3 install.py --without-rules`。在新的 Codex 会话用 `/skills` 核对。每项都能单独调用。
 
 | 技能 | 什么时候用 |
 | --- | --- |
 | [产品经理](roles/product-manager/SKILL.md) · `$product-manager` | 称呼 PM 或交代版本需求，按项目定位、调研、核对可行性并协调交付 |
 | [产品调研](roles/product-feature-news/SKILL.md) · `$product-feature-news` | 研究产品现状、用户反馈或竞品动态，保存依据，并向已授权的原钉钉群交付一次 |
+| [数据分析师](roles/data-analyst/SKILL.md) · `$data-analyst` | 称呼 data，按指定环境核实业务指标、Agent 会话与时段内的用户输入，交付脱敏结论 |
 | [画圈文档](shared/final-version-comparison/SKILL.md) · `$final-version-comparison` | 对比线上现状与改后效果，同源生成网页、Markdown 和离线版 |
 | [红圈标注](shared/red-circle-docs/SKILL.md) · `$red-circle-docs` | 在脱敏副本画圈、标子项编号。实际画图需要 Pillow 10.1 或更高版本 |
 | [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |

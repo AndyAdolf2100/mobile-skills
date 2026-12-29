@@ -35,10 +35,22 @@ class Workflow(unittest.TestCase):
         original = directory / "final-version-comparison"
         original.mkdir(parents=True)
         (original / "SKILL.md").write_text("custom")
-        install(directory)
-        install(directory)
+        self.assertIn("data-analyst", install(directory))
+        self.assertEqual(install(directory), [])
         self.assertEqual((directory / "product-manager").resolve(), ROOT / "roles/product-manager")
+        self.assertEqual((directory / "data-analyst").resolve(), ROOT / "roles/data-analyst")
         self.assertEqual((original / "SKILL.md").read_text(), "custom")
+
+    def test_occupied_analyst_path_stops_install_without_writing_other_links(self):
+        directory = self.root / "skills"
+        occupied = directory / "data-analyst"
+        occupied.mkdir(parents=True)
+        note = occupied / "local.txt"
+        note.write_text("keep")
+        with self.assertRaises(ValueError):
+            install(directory)
+        self.assertEqual(list(directory.iterdir()), [occupied])
+        self.assertEqual(note.read_text(), "keep")
 
     def test_two_platform_refs_and_dirty_worktree(self):
         bootstrap(self.root)

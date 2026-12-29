@@ -1,0 +1,4 @@
+interface:
+  display_name: "数据分析师 · data"
+  short_description: "按项目与环境只读核实业务数据，分析漏斗、留存、付费和渠道变化"
+  default_prompt: "使用 $data-analyst 检查昨天与上周同一天的付费转化，列出分子、分母和百分点变化。"

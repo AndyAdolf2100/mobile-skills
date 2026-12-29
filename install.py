@@ -1,4 +1,4 @@
-"""安装 PM、调研助手和四项共用技能，保留同名项目技能与已有个人指令。"""
+"""安装 PM、调研助手、数据分析师和四项共用技能，保留同名项目技能与已有个人指令。"""
 
 import argparse
 import os
@@ -11,6 +11,7 @@ MIN_PYTHON = (3, 9)
 SKILLS = {
     "product-manager": ROOT / "roles/product-manager",
     "product-feature-news": ROOT / "roles/product-feature-news",
+    "data-analyst": ROOT / "roles/data-analyst",
     "final-version-comparison": ROOT / "shared/final-version-comparison",
     "red-circle-docs": ROOT / "shared/red-circle-docs",
     "oss-upload": ROOT / "shared/oss-upload",
@@ -18,6 +19,8 @@ SKILLS = {
 }
 MARKER = "<!-- pm-skill:version-routing -->"
 RESEARCH_MARKER = "<!-- pm-skill:feature-news -->"
+ANALYST_MARKER = "<!-- mobile-skills:data-analyst -->"
+ANALYST_RULE = """直接称呼“数据分析师”或小名 data（大小写不限）、说“问 data”“让 data 查”，或明确要求业务统计、漏斗、留存、付费分析或 Agent 历史用户输入查询时，使用 `$data-analyst`。仅打招呼时简短回应，不查询数据。英文句子、变量、代码或字段名中的普通 data 不触发。明确点名 PM 或涉及正式产品决策时，由 `$product-manager` 牵头，数据分析师提供依据。用户明确指定单独使用某项技能时，遵循其指定。分析前通过数据分析师的 `scripts/route.py` 在本机定位已登记的统计工程，核对项目和渠道授权。国内正式（prod）、test、dev 只读指定环境，不跨环境回退。查指定 Agent 会话用 /ops，按时段统计用户输入用统计项目的授权入口。结果脱敏，不触发发布或部署。"""
 RESEARCH_RULE = """单独调研、竞品动态和调研记录用 `$product-feature-news`。完成独立调研后保存记录，按已有授权向已绑定的产品钉钉原群交付一次。仅查历史、PM 内部核对、用户要求不发或无授权时不发送。点名 PM 或兼有决策、登记、规划、设计、文档修订时由 `$product-manager` 牵头，调研助手只交回依据。"""
 RULE = """指定项目和版本的产品需求与评审，无论来自本地终端、已连接此工作区的 ChatGPT 还是已验权的机器人，先用 `$product-manager` 核对项目与版本。用该技能的 `scripts/route.py` 查本机登记的工程、分支和报告路径。缺失或冲突时只澄清缺项，不猜工作目录。PM 用 `$final-version-comparison` 生成和更新画圈文档，作为正式版本 PRD。标注用 `$red-circle-docs`，对象存储用 `$oss-upload`，报告发布用 `$report-publish`。明确交给 Agent 开发工程师或测试工程师的任务由相应角色负责。沿用各项目的权限、群聊隔离和发布约定。"""
 GREETING = """直接称呼 PM（大小写不限）、新产品立项或规划移动版本时使用 `$product-manager`。仅打招呼时简短回应，引用和时间表达不触发。"""
@@ -67,7 +70,7 @@ def read_rules(path):
 
 
 def add_rules(path, previous):
-    if MARKER in previous and RESEARCH_MARKER in previous:
+    if all(marker in previous for marker in (MARKER, RESEARCH_MARKER, ANALYST_MARKER)):
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(
@@ -85,7 +88,9 @@ def add_rules(path, previous):
             out.write("- " + RULE + "\n")
         if RESEARCH_MARKER not in previous:
             out.write(RESEARCH_MARKER + "\n- " + RESEARCH_RULE + "\n")
-    print("已追加 PM 入口说明")
+        if ANALYST_MARKER not in previous:
+            out.write(ANALYST_MARKER + "\n- " + ANALYST_RULE + "\n")
+    print("已追加移动产品角色入口说明")
 
 
 def main():
