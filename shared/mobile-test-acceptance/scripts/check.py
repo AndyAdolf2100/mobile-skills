@@ -5,6 +5,7 @@ import hashlib
 import json
 import runpy
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 plans = runpy.run_path(
@@ -25,6 +26,11 @@ def assess(cases, run, root):
     for slot in ("build", "device", "os", "time", "run"):
         if not isinstance(run[slot], str) or not run[slot].strip():
             raise ValueError
+    when = datetime.fromisoformat(
+        run["time"].removesuffix("Z") + ("+00:00" if run["time"].endswith("Z") else "")
+    )
+    if when.utcoffset() is None or not isinstance(run["results"], list):
+        raise ValueError
     if run["deviceType"] not in ("真机", "模拟器"):
         raise ValueError
     for r in run["results"]:

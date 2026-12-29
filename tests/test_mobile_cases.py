@@ -252,7 +252,7 @@ class TestCases(Sandbox):
             build="fixture",
             device="virtual test",
             os="Android mock",
-            time="2026-01-02 12:00",
+            time="2026-01-02T12:00:00+08:00",
             run="synthetic",
             results=[self.fn, self.ui],
         )
@@ -292,6 +292,9 @@ class TestCases(Sandbox):
         sample = self.sample()
         self.assertEqual(self.check(sample), {"function": {"通过": 1}, "ui": {"通过": 1}})
         self.check(dict(sample, deviceType="模拟器"), 1)
+        self.check(dict(sample, time="2026-01-02T04:00:00Z"))
+        self.check(dict(sample, time="2026-01-02 12:00"), 2)
+        self.check(dict(sample, time="2026-02-30T12:00:00+08:00"), 2)
         counts = self.check(dict(sample, results=[self.fn]), 1)
         self.assertEqual(counts["ui"], {"待测": 1})
         for status in ("待测", "阻塞", "失败"):
@@ -299,6 +302,25 @@ class TestCases(Sandbox):
             self.assertEqual(self.check(dict(sample, results=[self.fn, item]), 1)["ui"], {status: 1})
         self.check(dict(sample, results=[self.fn, self.ui, self.fn]), 2)
         self.check(dict(sample, results=[self.fn, dict(self.ui, id="UI-A02")]), 2)
+
+    def test_each_omitted_catalogue_item_prevents_signoff(self):
+        # In-memory synthetic records exercise the gate. No test data is published.
+        assess = runpy.run_path(str(CHECK))["assess"]
+        plan = runpy.run_path(str(PLAN))["plan"]
+        fixture = self.sample()
+        for path in (ROOT / "test-cases").rglob("cases.json"):
+            cases = json.loads(path.read_text(encoding="utf-8"))
+            baseline = plan(cases)
+            results = [dict(self.ui if item["kind"] == "ui" else self.fn, id=item["id"])
+                       for item in baseline["items"]]
+            sample = dict(fixture, **baseline, results=results)
+            self.assertTrue(assess(cases, sample, self.home)["complete"])
+            for index, item in enumerate(baseline["items"]):
+                with self.subTest(path=path, missing=item["id"]):
+                    partial = dict(sample, results=results[:index]+results[index+1:])
+                    report = assess(cases, partial, self.home)
+                    self.assertFalse(report["complete"])
+                    self.assertEqual(report["counts"][item["kind"]]["待测"], 1)
 
     def test_results_require_distinct_readable_evidence_and_design(self):
         sample = self.sample()
