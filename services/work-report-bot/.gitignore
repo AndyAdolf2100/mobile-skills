@@ -1,0 +1,12 @@
+var/
+private/
+.env*
+*.plist
+*.receipt
+*.report
+*.retry
+*.status
+*.lock
+group.json
+robot.json
+cursor.json

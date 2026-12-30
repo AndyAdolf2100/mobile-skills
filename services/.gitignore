@@ -1,0 +1,6 @@
+**/var/
+**/private/
+**/group.json
+**/robot.json
+**/.env*
+**/*.plist

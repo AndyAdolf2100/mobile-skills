@@ -1,4 +1,4 @@
-"""安装 PM、调研助手、数据分析师、Agent 工程师、用户反馈核查员、测试工程师和七项共用技能，保留同名项目技能与已有个人指令。"""
+"""安装 PM、调研助手、数据分析师、Agent 工程师、用户反馈核查员、测试工程师和九项共用技能，保留同名项目技能与已有个人指令。"""
 
 import argparse
 import os
@@ -19,6 +19,8 @@ SKILLS = {
     "mobile-test-acceptance": ROOT / "shared/mobile-test-acceptance",
     "final-version-comparison": ROOT / "shared/final-version-comparison",
     "latest-version": ROOT / "shared/latest-version",
+    "daily-work-report": ROOT / "shared/daily-work-report",
+    "stylist-weekly-report": ROOT / "shared/stylist-weekly-report",
     "red-circle-docs": ROOT / "shared/red-circle-docs",
     "oss-upload": ROOT / "shared/oss-upload",
     "report-publish": ROOT / "shared/report-publish",

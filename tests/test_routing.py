@@ -19,6 +19,8 @@ TEST_TOOLS = {"mobile-test-cases", "mobile-test-acceptance"}
 SKILLS = ROLES | TEST_TOOLS | {
     "final-version-comparison",
     "latest-version",
+    "daily-work-report",
+    "stylist-weekly-report",
     "red-circle-docs",
     "oss-upload",
     "report-publish",

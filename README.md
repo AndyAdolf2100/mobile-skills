@@ -1,6 +1,6 @@
 # Mobile Skills · 产品、数据、Agent 工程、用户反馈与移动端测试
 
-当前提供六个角色和七项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
+当前提供六个角色和九项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
 
 - `roles/product-manager/` 是产品经理入口。
 - `roles/product-feature-news/` 是 PM 的调研助手，负责调研、记录和按既有授权回传钉钉。
@@ -10,6 +10,8 @@
 - `roles/test-engineer/` 是测试工程师入口，称呼 tester。负责按市场和版本分别准备 iOS、Android 功能与 UI 用例，并按证据跟踪问题与复测结果。
 - `shared/` 存放测试用例生成、用例验收、画圈文档、版本文档监控、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
 - [版本文档监控](shared/latest-version/SKILL.md)仅跟踪国内版已上线的画圈文档，按授权推送变更。它与 QA 核验独立，可单独调用或接入工作流。安装技能不会启动后台进程或发送通知。
+- [工作日报](shared/daily-work-report/SKILL.md)按天梳理可核实进展、工时与明日计划。[项目周报](shared/stylist-weekly-report/SKILL.md)按周核对版本、截图、反馈和风险。手动起草与[定时服务](services/work-report-bot/README.md)分开，安装技能不会自动发群。
+- [钉钉附件](shared/dingtalk_attachments/README.md)供已接入的本机服务共用。新机器人登记原群后可自动复用同一持有人的唯一授权账号。文件按原群授权发送，回执逐份核对，群配置与历史报告留在本机。
 - 既有机器人的收件、鉴权、加密交付和日报仍由项目自己的服务运行。技能包不启动第二个收件服务。
 
 > PM，清单国内版 2.1.8，只改第 3 条。把右上角的「＋」换成「新建」，点击后打开的页面不变。先给我看画圈文档。
@@ -49,7 +51,11 @@ mobile-skills/
 │   ├── agent-engineer/            国内与海外 Agent 维护、排障与回归
 │   ├── feedbacker/                用户反馈核查、归档与 HTML 报告
 │   └── test-engineer/             分端测试、问题跟踪与复测
+├── services/work-report-bot/     日报周报服务源码与离线测试
 ├── shared/
+│   ├── daily-work-report/         工作日报
+│   ├── stylist-weekly-report/     项目周报
+│   ├── dingtalk_attachments/       钉钉文件交付与回执
 │   ├── mobile-test-cases/         分端功能与 UI 用例
 │   ├── mobile-test-acceptance/    用例验收与证据核对
 │   ├── final-version-comparison/  画圈文档
@@ -94,6 +100,8 @@ python3 install.py
 | [编写测试用例](shared/mobile-test-cases/SKILL.md) · `$mobile-test-cases` | 按正式需求和两端源码，生成各自的功能与 UI 检查项 |
 | [验收测试用例](shared/mobile-test-acceptance/SKILL.md) · `$mobile-test-acceptance` | 结合各端证据核对结果，记录问题、待测项和复测结论 |
 | [画圈文档](shared/final-version-comparison/SKILL.md) · `$final-version-comparison` | 对比线上现状与改后效果，同源生成网页、Markdown 和离线版 |
+| [工作日报](shared/daily-work-report/SKILL.md) · `$daily-work-report` | 核对当天工作、工时和后续计划 |
+| [项目周报](shared/stylist-weekly-report/SKILL.md) · `$stylist-weekly-report` | 按版本整理进展、截图、问题与下周计划 |
 | [版本文档监控](shared/latest-version/SKILL.md) · `$latest-version` | 检查国内版线上画圈文档的变化，按授权推送通知，不触发 QA 核验 |
 | [红圈标注](shared/red-circle-docs/SKILL.md) · `$red-circle-docs` | 在脱敏副本画圈、标子项编号。实际画图需要 Pillow 10.1 或更高版本 |
 | [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |
@@ -130,7 +138,7 @@ python3 roles/product-manager/scripts/sync_prd.py --project lists-cn --version 2
 
 先按[环境构建](roles/product-manager/references/environment.md)和[项目登记](roles/product-manager/references/routing.md)在执行机上配一次本地路径。每个项目和版本共用一份私有登记。不同市场分开。消息正文不能指定可执行命令、凭证或授权。重复消息先核对已有记录。
 
-换电脑只需重装一次技能，按新机器实际路径恢复项目登记。私有配置、项目源码、机器人收发服务、上传与同步适配器和授权不会随包复制。钉钉或微信需要[接入已验权的收件服务](roles/product-manager/references/mobile-setup.md)，ChatGPT 需要连接相应本机工作区。公开文档、群内加密清单和应用部署各走自己的授权流程。
+换电脑只需重装一次技能，按新机器实际路径恢复项目登记。仓库包含日报周报服务源码和共享附件模块。私有配置、业务项目源码、运行状态、上传与同步适配器和授权不会随包复制。钉钉或微信需要[接入已验权的收件服务](roles/product-manager/references/mobile-setup.md)，ChatGPT 需要连接相应本机工作区。公开文档、群内加密清单和应用部署各走自己的授权流程。
 
 取图按 [iOS → Android → H5](shared/final-version-comparison/references/screenshots.md) 核对各端起止版本和同一状态。仅缺失的原生图才用匹配的 H5 补图。已有项目按[文档交付](roles/product-manager/references/version-delivery.md)续写，使用原生成器和原链接。
 
