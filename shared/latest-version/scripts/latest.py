@@ -16,6 +16,7 @@ import delivery
 import source
 
 BEIJING = timezone(timedelta(hours=8))
+ACTIVE_HOURS = (*range(8, 24), 0, 1)
 ROOT = Path.home() / ".local/share/latest-version"
 
 
@@ -186,7 +187,7 @@ def _dispatch(root, state, action, event_id):
 
 def _locked(root, action, event_id):
     paused = os.path.lexists(root / "paused")
-    if action == "scheduled" and (paused or not 9 <= now().hour < 22):
+    if action == "scheduled" and (paused or now().hour not in ACTIVE_HOURS):
         return {"status": "paused" if paused else "outside_window"}
     state = _state(root)
     if action == "init" and state:

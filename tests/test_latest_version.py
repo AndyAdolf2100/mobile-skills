@@ -143,14 +143,40 @@ class Latest(unittest.TestCase):
         self.send.side_effect = None
         self.assertEqual(self.run_action("notify")["status"], "accepted")
 
+    def test_schedule_beijing_window_across_midnight(self):
+        self.run_action("init")
+        self.fetch.reset_mock()
+        clock = self.mock(app, "now")
+        for day, hour, minute, expected in (
+            (1, 7, 59, "outside_window"),
+            (1, 8, 0, "unchanged"),
+            (1, 22, 0, "unchanged"),
+            (1, 23, 55, "accepted"),
+            (2, 0, 0, "unchanged"),
+            (2, 1, 55, "unchanged"),
+            (2, 1, 59, "unchanged"),
+            (2, 2, 0, "outside_window"),
+            (2, 7, 59, "outside_window"),
+            (2, 8, 0, "unchanged"),
+        ):
+            with self.subTest(day=day, hour=hour, minute=minute):
+                clock.return_value = datetime(2026, 1, day, hour, minute, tzinfo=app.BEIJING)
+                if expected == "accepted":
+                    self.fetch.return_value = self.new
+                before = self.fetch.call_count
+                self.assertEqual(self.run_action("scheduled")["status"], expected)
+                self.assertEqual(self.fetch.call_count - before, int(expected != "outside_window"))
+        self.send.assert_called_once()
+        self.assertEqual(self.run_action("events")["cursor"], 1)
+
     def test_schedule_pause_and_overlap(self):
         self.run_action("init")
         self.fetch.return_value = self.new
         clock = self.mock(
-            app, "now", return_value=datetime(2026, 1, 1, 22, tzinfo=app.BEIJING)
+            app, "now", return_value=datetime(2026, 1, 1, 2, tzinfo=app.BEIJING)
         )
         self.assertEqual(self.run_action("scheduled")["status"], "outside_window")
-        clock.return_value = clock.return_value.replace(hour=9)
+        clock.return_value = clock.return_value.replace(hour=8)
         paused = self.root / "paused"
         paused.touch()
         self.assertEqual(self.run_action("scheduled")["status"], "paused")

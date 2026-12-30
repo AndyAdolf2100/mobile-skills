@@ -32,7 +32,7 @@ python3 -I -B scripts/latest.py init
 /usr/bin/python3 -I -B scripts/schedule.py install
 ```
 
-`init` 校验绑定并建立完整基线，不补发历史。重复执行保留已有进度。macOS 登录后由 launchd 在北京时间每天 09:00 至 21:55 每 5 分钟执行一次。保持同一项目仅一个推送来源。原版 QA 的巡检、群内问答、晚间汇总单独管理，不由技能安装器启动。
+`init` 校验绑定并建立完整基线，不补发历史。重复执行保留已有进度。macOS 登录后由 launchd 按北京时间每天 08:00 至次日 02:00 每 5 分钟检查一次，跨午夜继续运行。最后一次为 01:55，02:00 至 07:59 暂停，08:00 恢复并核对暂停期间的累计变化。保持同一项目仅一个推送来源。原版 QA 的巡检、群内问答、晚间汇总单独管理，不由技能安装器启动。
 
 管理定时服务始终用安装时的解释器。暂停和恢复分别运行 `/usr/bin/python3 -I -B scripts/schedule.py pause` 和 `/usr/bin/python3 -I -B scripts/schedule.py resume`。仅在明确要求立即核对并推送时调用 `latest.py notify`，无变化不发，禁止用真实群做试发验证。
 

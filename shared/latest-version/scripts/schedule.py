@@ -14,6 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import delivery
+from latest import ACTIVE_HOURS
 
 LABEL = "com.aicloset.latest-version"
 PAUSED = (LABEL + "\n").encode()
@@ -28,7 +29,7 @@ def definition():
     # let scheduled's Beijing-time gate handle time zone and DST differences.
     slots = [{"Minute": m} for m in range(0, 60, 5)]
     if time.timezone == -8 * 3600 and not time.daylight:
-        slots = [dict(slot, Hour=h) for h in range(9, 22) for slot in slots]
+        slots = [dict(slot, Hour=h) for h in ACTIVE_HOURS for slot in slots]
     return {
         "Label": LABEL,
         "WorkingDirectory": str(HERE),

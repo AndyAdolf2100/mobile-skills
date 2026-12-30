@@ -124,9 +124,14 @@ class Schedule(unittest.TestCase):
             ],
         )
         self.assertIs(props["RunAtLoad"], True)
+        self.assertEqual(len(props["StartCalendarInterval"]), 216)
         self.assertEqual(
             props["StartCalendarInterval"],
-            [{"Hour": h, "Minute": m} for h in range(9, 22) for m in range(0, 60, 5)],
+            [
+                {"Hour": h, "Minute": m}
+                for h in (*range(8, 24), 0, 1)
+                for m in range(0, 60, 5)
+            ],
         )
         self.assertEqual(props["StandardOutPath"], "/dev/null")
         self.assertEqual(props["StandardErrorPath"], "/dev/null")
