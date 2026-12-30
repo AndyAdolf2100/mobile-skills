@@ -1,6 +1,6 @@
 # Mobile Skills · 产品、数据、Agent 工程、用户反馈与移动端测试
 
-当前提供六个角色和六项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
+当前提供六个角色和七项共用技能。PM 维护的**画圈文档就是正式产品需求文档（PRD）**。开发和测试都按同一版本、同一条目验收。
 
 - `roles/product-manager/` 是产品经理入口。
 - `roles/product-feature-news/` 是 PM 的调研助手，负责调研、记录和按既有授权回传钉钉。
@@ -8,7 +8,8 @@
 - `roles/agent-engineer/` 是资深 Agent 工程师入口。按[工程登记](roles/agent-engineer/references/routing.md)区分各市场的开发分支、独立主线与后端，负责故障定位、代码维护和回归。
 - `roles/feedbacker/` 是用户反馈核查员入口。按[本机登记](roles/feedbacker/references/routing.md)定位原反馈工程，按需与 data 核对事实，交付有证据的 HTML 报告。原有 `user-feedback` 工程、技能链接和归档继续保留。
 - `roles/test-engineer/` 是测试工程师入口，称呼 tester。负责按市场和版本分别准备 iOS、Android 功能与 UI 用例，并按证据跟踪问题与复测结果。
-- `shared/` 存放测试用例生成、用例验收、画圈文档、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
+- `shared/` 存放测试用例生成、用例验收、画圈文档、版本文档监控、红圈标注、OSS 上传和报告发布。已有项目继续使用其专用生成器。
+- [版本文档监控](shared/latest-version/SKILL.md)仅跟踪国内版已上线的画圈文档，按授权推送变更。它与 QA 核验独立，可单独调用或接入工作流。安装技能不会启动后台进程或发送通知。
 - 既有机器人的收件、鉴权、加密交付和日报仍由项目自己的服务运行。技能包不启动第二个收件服务。
 
 > PM，清单国内版 2.1.8，只改第 3 条。把右上角的「＋」换成「新建」，点击后打开的页面不变。先给我看画圈文档。
@@ -52,6 +53,7 @@ mobile-skills/
 │   ├── mobile-test-cases/         分端功能与 UI 用例
 │   ├── mobile-test-acceptance/    用例验收与证据核对
 │   ├── final-version-comparison/  画圈文档
+│   ├── latest-version/            国内版线上需求文档监控与通知
 │   ├── red-circle-docs/           红圈标注
 │   ├── oss-upload/                图片上传与回验
 │   └── report-publish/            报告发布
@@ -92,6 +94,7 @@ python3 install.py
 | [编写测试用例](shared/mobile-test-cases/SKILL.md) · `$mobile-test-cases` | 按正式需求和两端源码，生成各自的功能与 UI 检查项 |
 | [验收测试用例](shared/mobile-test-acceptance/SKILL.md) · `$mobile-test-acceptance` | 结合各端证据核对结果，记录问题、待测项和复测结论 |
 | [画圈文档](shared/final-version-comparison/SKILL.md) · `$final-version-comparison` | 对比线上现状与改后效果，同源生成网页、Markdown 和离线版 |
+| [版本文档监控](shared/latest-version/SKILL.md) · `$latest-version` | 检查国内版线上画圈文档的变化，按授权推送通知，不触发 QA 核验 |
 | [红圈标注](shared/red-circle-docs/SKILL.md) · `$red-circle-docs` | 在脱敏副本画圈、标子项编号。实际画图需要 Pillow 10.1 或更高版本 |
 | [OSS 上传](shared/oss-upload/SKILL.md) · `$oss-upload` | 独立处理审核过的文件，按目标和内容复用，增量上传并回读核验 |
 | [报告发布](shared/report-publish/SKILL.md) · `$report-publish` | 核实读者权限，准备发布文件，核对报告 CI 及线上结果 |

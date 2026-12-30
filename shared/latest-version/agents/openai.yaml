@@ -1,0 +1,4 @@
+interface:
+  display_name: "latest · 版本文档变更提醒"
+  short_description: "查看国内版已发布需求的新增、修改和图片变化，管理原群定时推送"
+  default_prompt: "使用 $latest-version 检查国内版线上需求文档，告诉我当前版本、最近变化和通知状态。"

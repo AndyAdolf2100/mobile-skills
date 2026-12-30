@@ -18,6 +18,7 @@ ROLES = {
 TEST_TOOLS = {"mobile-test-cases", "mobile-test-acceptance"}
 SKILLS = ROLES | TEST_TOOLS | {
     "final-version-comparison",
+    "latest-version",
     "red-circle-docs",
     "oss-upload",
     "report-publish",
@@ -165,6 +166,7 @@ class Installation(Sandbox):
         legacy = self.home / ".codex/skills/legacy"
         sources = {
             local: "final-version-comparison",
+            self.home / ".codex/skills/local-prd-watch": "latest-version",
             global_skill: "report-publish",
             legacy: "red-circle-docs",
             self.home / ".agents/skills/local-statistics": "data-analyst",
@@ -294,6 +296,22 @@ class Installation(Sandbox):
         self.cli(INSTALL)
         self.assertEqual(acceptance.resolve(), ROOT / "shared/mobile-test-acceptance")
         self.assertEqual(self.rules.read_bytes(), rules)
+
+    def test_latest_version_upgrade_only_adds_the_missing_link(self):
+        self.cli(INSTALL)
+        monitor = self.skills / "latest-version"
+        monitor.unlink()
+        rules = self.rules.read_bytes()
+        previous = {p: p.lstat().st_ino for p in self.skills.iterdir()}
+        self.cli(INSTALL)
+        self.assertEqual(monitor.resolve(), ROOT / "shared/latest-version")
+        self.assertEqual({p: p.lstat().st_ino for p in previous}, previous)
+        inode = monitor.lstat().st_ino
+        self.cli(INSTALL)
+        self.assertEqual(monitor.lstat().st_ino, inode)
+        self.assertEqual(self.rules.read_bytes(), rules)
+        self.assertNotIn(b"$latest-version", rules)
+        self.assertFalse((self.home / "Library/LaunchAgents").exists())
 
     def test_late_path_conflict_blocks_partial_install(self):
         self.skills.mkdir(parents=True)
